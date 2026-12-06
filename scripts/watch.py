@@ -23,6 +23,9 @@
 #     Metacheck that failed twice (rerun_failed; the earlier report stays),
 #     one kind per reason
 #   - keys removed from a result (the authors may want to know)
+#   - a repository's platform did not answer in any check of a preprint
+#     (data/state.json, `again`; update.py checks such a preprint again by
+#     itself, AGAIN_TRIES times)
 # What each issue reported is kept in the issue itself, in a line the issue
 # page does not show. The single issue "Problems with the runs" of the earlier
 # version of this script is kept as a record of what was reported before.
@@ -40,7 +43,7 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from update import load_result  # noqa: E402  (results are stored gzipped)
+from update import load_result, AGAIN_TRIES  # noqa: E402  (results are stored gzipped)
 
 # ── This site ────────────────────────────────────────────────────────────────
 REPO = os.environ.get("GITHUB_REPOSITORY", "Lakens/medrxiv_metacheck")
@@ -69,6 +72,13 @@ def site_failures(state):
         k = error_kind(why)
         out.append((f"rerun-failed:{k}", f"New checks with the current Metacheck that failed: {k}",
                     osf_id, f"[{osf_id}]({SITE}{osf_id}/) (its earlier report stays): {why}"))
+    # a repository's platform did not answer, or a key reached its request
+    # limit, also when the preprint was checked again (update.py,
+    # queue_again()); its report lacks that repository
+    for osf_id, note in sorted((state.get("again") or {}).items()):
+        if note.get("tries", 0) >= AGAIN_TRIES:
+            out.append(("no-answer", "A repository's platform did not answer (or a key reached its limit), also when checked again",
+                        osf_id, f"[{osf_id}]({SITE}{osf_id}/): {note.get('why')}"))
     return out
 # ─────────────────────────────────────────────────────────────────────────────
 
