@@ -190,6 +190,16 @@ def run_problems(now, data_dir):
         out.append(("run:quiet", f"No new report for {QUIET_HOURS} hours", newest.isoformat(),
                     f"No new report for {ago(newest, now)} (the last was made {short(newest)}). "
                     f"{len(state.get('queue', []))} preprints are waiting; {server()}."))
+    # posting the reports on Mastodon or Bluesky fails (the key is refused,
+    # the server does not answer); the posts wait and are tried again each run
+    # (report_posts.py)
+    posted = load(os.path.join(data_dir, "posted.json"), {})
+    for network, name in (("mastodon", "Mastodon"), ("bluesky", "Bluesky")):
+        problem = posted.get(network + "_problem")
+        if problem:
+            out.append((f"run:{network}", f"Posting the reports on {name} fails", problem["since"],
+                        f"Since {short(when(problem['since']))} the report posts on {name} fail; they wait and "
+                        f"are tried again in each run. The last error: {code(problem['error'])}"))
     return out
 
 

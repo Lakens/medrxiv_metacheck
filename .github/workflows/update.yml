@@ -52,12 +52,25 @@ jobs:
       # PCLOUD_TOKEN and PCLOUD_HOST (set by scripts/pcloud_login.py): each
       # preprint's file and the files the server downloaded for it are stored
       # on pCloud; without them, nothing is
+      # Pillow cuts the picture for a report's preview card
+      # (scripts/report_card.py; the browser, Google Chrome, is on GitHub's
+      # machines already); without it, the reports have no card picture
+      - name: Install Pillow
+        run: python3 -m pip install --quiet --break-system-packages pillow || echo "::warning::Pillow was not installed"
+
+      # MASTODON_METACHECK_TOKEN and _SERVER, BLUESKY_METACHECK_HANDLE and
+      # _PASSWORD: each new report is posted by the Metacheck accounts
+      # (scripts/report_posts.py); without them, nothing is posted
       - name: Check preprints
         env:
           # the sites' own OSF key, sent with each check (update.py, run_job())
           OSF_PAT: ${{ secrets.OSF_PAT }}
           PCLOUD_TOKEN: ${{ secrets.PCLOUD_TOKEN }}
           PCLOUD_HOST: ${{ secrets.PCLOUD_HOST }}
+          MASTODON_METACHECK_TOKEN: ${{ secrets.MASTODON_METACHECK_TOKEN }}
+          MASTODON_METACHECK_SERVER: ${{ secrets.MASTODON_METACHECK_SERVER }}
+          BLUESKY_METACHECK_HANDLE: ${{ secrets.BLUESKY_METACHECK_HANDLE }}
+          BLUESKY_METACHECK_PASSWORD: ${{ secrets.BLUESKY_METACHECK_PASSWORD }}
         run: python3 scripts/update.py --minutes 50 --max "${{ inputs.max || '0' }}" --push
 
       # what is left: the run's last changes to data/state.json, and
@@ -67,7 +80,7 @@ jobs:
         run: |
           git add -A data
           # the report pages: <digits...>v<version>/ (update.py, REPORT_DIRS)
-          git add -A -- '[0-9]*v[0-9]*/index.html'
+          git add -A -- '[0-9]*v[0-9]*/index.html' '[0-9]*v[0-9]*/card.jpg'
           if git diff --cached --quiet; then echo "No changes."; exit 0; fi
           git commit -m "Update the reports"
           # --autostash: a file the run changed but did not commit is set aside
