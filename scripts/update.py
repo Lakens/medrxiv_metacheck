@@ -591,14 +591,14 @@ def authors_of(rec):
 def full_text_xml(rec):
     # medRxiv's own full text of this version as JATS XML, from the address its
     # listing gives (`jatsxml`), or None when there is none, it cannot be
-    # fetched, or it holds no full text. The XML is the first choice (Daniel,
-    # 12 December 2026): metacheck reads its structure and references
-    # directly, and medRxiv's Cloudflare refuses the PDF of every preprint with
-    # the old prefix 10.1101 (HTTP 403, from GitHub's machines and others,
-    # since late November 2026), while the XML answers. For preprints with the
-    # new prefix 10.64898 the XML held only the abstract and the list of
-    # supplementary files (no references, under 900 words; three preprints of
-    # 10-11 December 2026): then the PDF is used.
+    # fetched, or it holds no full text. Used only when medRxiv refuses the PDF
+    # (Daniel, 12 December 2026): its Cloudflare refuses the PDF of every
+    # preprint with the old prefix 10.1101 (HTTP 403, from GitHub's machines
+    # and others, since late November 2026), while the XML answers. The PDF
+    # stays the first choice because the XML has the tables only as pictures
+    # (no numbers) and leaves out material appended to the PDF, while text and
+    # references agree with GROBID's reading (see NOTES.md). The XML appears
+    # 48-72 hours after the PDF; before that it holds only the abstract.
     url = rec.get("jatsxml") or ""
     if not url.startswith("https://"):
         return None
@@ -1145,17 +1145,21 @@ def check_one(item, state, index, papers_dir, site_dir):
     if reported(index, osf_id) and not redo:
         return "skipped"
 
-    # medRxiv's full-text XML when it has one (full_text_xml()), else the PDF;
-    # the size is known only once downloaded
+    # the PDF; when medRxiv refuses it (HTTP 403), its full-text XML
+    # (full_text_xml()), and when there is none the refusal is handled as
+    # before (refused()). The size is known only once downloaded.
     url = f"{PAGE}{doi}v{version}"
-    data = full_text_xml(rec)
-    if data:
-        name, ctype = f"{base}v{version}.source.xml", "application/xml"
-    else:
-        name, ctype = f"{base}v{version}.full.pdf", "application/pdf"
+    name, ctype = f"{base}v{version}.full.pdf", "application/pdf"
+    try:
         data = get(url + ".full.pdf", raw=True)
-        if not data.startswith(b"%PDF"):
-            return fail(state, osf_id, "medRxiv did not give a PDF", doi)
+    except urllib.error.HTTPError as e:
+        data = full_text_xml(rec) if is_refusal(e) else None
+        if not data:
+            raise
+        name, ctype = f"{base}v{version}.source.xml", "application/xml"
+        print(f"{osf_id}: medRxiv refused the PDF; sending its full-text XML", flush=True)
+    if ctype == "application/pdf" and not data.startswith(b"%PDF"):
+        return fail(state, osf_id, "medRxiv did not give a PDF", doi)
     if len(data) > MAX_BYTES:
         state["skipped"][osf_id] = "file larger than 50 MB"
         return "skipped"
@@ -1271,19 +1275,24 @@ def recheck_one(item, state, index, papers_dir, site_dir):
         name, ctype, what = osf_id + ".json", "application/json", "the converted paper"
     else:
         # the file checked before (PDF or XML), from pCloud; else medRxiv's
-        # full-text XML, else its PDF, as check_one() chooses
+        # PDF, and when medRxiv refuses it its full-text XML, as check_one()
         data = name = None
         if pcloud_on() and was.get("folder") and was.get("preprint_file"):
             data = pcloud_fetch(f"{was['folder']}/{was['preprint_file']}", MAX_BYTES)
             name = was["preprint_file"]
-        if data is None and preprint.get("doi"):
-            rec = next((r for r in versions_of(preprint["doi"])
-                        if int(r["version"]) == int(preprint.get("version") or 0)), None)
-            data = full_text_xml(rec) if rec else None
-            name = f"{osf_id}.source.xml"
         if data is None and preprint.get("url"):
-            data = get(preprint["url"] + ".full.pdf", raw=True)
-            name = f"{osf_id}.full.pdf"
+            try:
+                data = get(preprint["url"] + ".full.pdf", raw=True)
+                name = f"{osf_id}.full.pdf"
+            except urllib.error.HTTPError as e:
+                if not is_refusal(e) or not preprint.get("doi"):
+                    raise
+                rec = next((r for r in versions_of(preprint["doi"])
+                            if int(r["version"]) == int(preprint.get("version") or 0)), None)
+                data = full_text_xml(rec) if rec else None
+                if not data:
+                    raise
+                name = f"{osf_id}.source.xml"
         if data and data.startswith(b"%PDF"):
             ctype, what = "application/pdf", "the PDF"
         elif data and is_full_text_xml(data):
