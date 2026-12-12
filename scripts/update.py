@@ -588,6 +588,40 @@ def authors_of(rec):
     return [a.strip() for a in (rec.get("authors") or "").split(";") if a.strip()]
 
 
+def full_text_xml(rec):
+    # medRxiv's own full text of this version as JATS XML, from the address its
+    # listing gives (`jatsxml`), or None when there is none, it cannot be
+    # fetched, or it holds no full text. The XML is the first choice (Daniel,
+    # 12 December 2026): metacheck reads its structure and references
+    # directly, and medRxiv's Cloudflare refuses the PDF of every preprint with
+    # the old prefix 10.1101 (HTTP 403, from GitHub's machines and others,
+    # since late November 2026), while the XML answers. For preprints with the
+    # new prefix 10.64898 the XML held only the abstract and the list of
+    # supplementary files (no references, under 900 words; three preprints of
+    # 10-11 December 2026): then the PDF is used.
+    url = rec.get("jatsxml") or ""
+    if not url.startswith("https://"):
+        return None
+    try:
+        data = get(url, raw=True)
+    except (urllib.error.URLError, TimeoutError):
+        return None
+    return data if is_full_text_xml(data) else None
+
+
+def is_full_text_xml(data):
+    # JATS with a reference list and body text other than the list of
+    # supplementary files
+    text = data.decode("utf-8", "replace")
+    if not text.lstrip().startswith("<") or not re.search(r"<ref[\s>]", text):
+        return False
+    body = re.search(r"<body[\s>].*?</body>", text, re.S)
+    if not body:
+        return False
+    body = re.sub(r"<supplementary-material[\s>].*?</supplementary-material>", "", body.group(0), flags=re.S)
+    return bool(re.search(r"<p[\s>]", body))
+
+
 def withdrawn(rec):
     # medRxiv marks a withdrawal with a new version of type WITHDRAWN (since
     # 2024 its title also starts with "WITHDRAWN:"); the listing may also give
@@ -1111,12 +1145,17 @@ def check_one(item, state, index, papers_dir, site_dir):
     if reported(index, osf_id) and not redo:
         return "skipped"
 
-    # medRxiv gives every preprint as a PDF; its size is known only once downloaded
+    # medRxiv's full-text XML when it has one (full_text_xml()), else the PDF;
+    # the size is known only once downloaded
     url = f"{PAGE}{doi}v{version}"
-    name = f"{base}v{version}.full.pdf"
-    data = get(url + ".full.pdf", raw=True)
-    if not data.startswith(b"%PDF"):
-        return fail(state, osf_id, "medRxiv did not give a PDF", doi)
+    data = full_text_xml(rec)
+    if data:
+        name, ctype = f"{base}v{version}.source.xml", "application/xml"
+    else:
+        name, ctype = f"{base}v{version}.full.pdf", "application/pdf"
+        data = get(url + ".full.pdf", raw=True)
+        if not data.startswith(b"%PDF"):
+            return fail(state, osf_id, "medRxiv did not give a PDF", doi)
     if len(data) > MAX_BYTES:
         state["skipped"][osf_id] = "file larger than 50 MB"
         return "skipped"
@@ -1126,7 +1165,7 @@ def check_one(item, state, index, papers_dir, site_dir):
     if not server_idle():
         return "busy"
     print(f"{osf_id}: sending {name} ({len(data) // 1024} KB)", flush=True)
-    result, error, kept = run_job(name, data, "application/pdf")
+    result, error, kept = run_job(name, data, ctype)
     if item["source"] == "older" and osf_id not in state["tries"]:
         state["backfill_sent"] += 1
     if error:
@@ -1231,15 +1270,28 @@ def recheck_one(item, state, index, papers_dir, site_dir):
         data = json.dumps(paper, ensure_ascii=False).encode("utf-8")
         name, ctype, what = osf_id + ".json", "application/json", "the converted paper"
     else:
-        data = None
+        # the file checked before (PDF or XML), from pCloud; else medRxiv's
+        # full-text XML, else its PDF, as check_one() chooses
+        data = name = None
         if pcloud_on() and was.get("folder") and was.get("preprint_file"):
             data = pcloud_fetch(f"{was['folder']}/{was['preprint_file']}", MAX_BYTES)
+            name = was["preprint_file"]
+        if data is None and preprint.get("doi"):
+            rec = next((r for r in versions_of(preprint["doi"])
+                        if int(r["version"]) == int(preprint.get("version") or 0)), None)
+            data = full_text_xml(rec) if rec else None
+            name = f"{osf_id}.source.xml"
         if data is None and preprint.get("url"):
             data = get(preprint["url"] + ".full.pdf", raw=True)
-        if not data or not data.startswith(b"%PDF"):
-            return fail(state, osf_id, "no PDF to check again (not on pCloud, and medRxiv did not give one)",
-                        rerun=True)
-        name, ctype, what = preprint.get("file") or osf_id + ".full.pdf", "application/pdf", "the PDF"
+            name = f"{osf_id}.full.pdf"
+        if data and data.startswith(b"%PDF"):
+            ctype, what = "application/pdf", "the PDF"
+        elif data and is_full_text_xml(data):
+            ctype, what = "application/xml", "the XML"
+        else:
+            return fail(state, osf_id, "no file to check again (not on pCloud, and medRxiv gave "
+                        "neither its full-text XML nor a PDF)", rerun=True)
+        preprint = dict(preprint, file=name)
     if len(data) > MAX_BYTES:
         state["rerun_failed"][osf_id] = f"{what} is larger than 50 MB"
         return "skipped"
@@ -1264,7 +1316,7 @@ def recheck_one(item, state, index, papers_dir, site_dir):
             # and is stored now when it was not; the new files.zip replaces
             # the old one (pCloud keeps that as a revision), and when there is
             # no new one the old one stays
-            pdf = data if ctype == "application/pdf" and not was.get("preprint_file") else None
+            pdf = data if ctype != "application/json" and not was.get("preprint_file") else None
             stored = store_on_pcloud(osf_id, was.get("preprint_file") or name, pdf, kept)
             if not stored["files_zip"] and was.get("files_zip"):
                 stored["files_zip"] = was["files_zip"]
