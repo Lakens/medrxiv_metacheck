@@ -49,6 +49,7 @@ import collections
 import datetime as dt
 import glob
 import gzip
+import http.client
 from html import escape as html_escape, unescape as html_unescape
 import json
 import math
@@ -63,6 +64,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import zipfile
+import zlib
 
 from test_surf_jobs import post_job, SERVER
 import report_card
@@ -632,7 +635,7 @@ def withdrawn(rec):
             or bool(re.match(r"\W*withdrawal statement", rec.get("abstract") or "", re.I)))
 
 
-def run_job(name, data, ctype, downloaded=None):
+def run_job(name, data, ctype, downloaded=None, crate_name=None):
     # a check returns the JSON result; report=true adds the report page
     # (report_html), paper=true the paper as converted (`paper`: its full text,
     # sections, references, tables, ..., as metacheck reads it). With pCloud
@@ -641,11 +644,17 @@ def run_job(name, data, ctype, downloaded=None):
     # downloaded: the .zip an earlier check kept (bytes), whose files the
     # server uses instead of fetching them again. Returns the result, an error,
     # and what the server said about the kept files (its `files`, with `zip`:
-    # where the .zip was saved, or `error`).
+    # where the .zip was saved, or `error`). With pCloud also rocrate=true: the
+    # server describes the files of the preprint's repositories in an RO-Crate
+    # (with the scales in the data), named crate_name, fetched here as well
+    # (fetch_crate()). A server that does not know `rocrate` returns none.
     fields = {"kind": "check", "report": "true", "paper": "true", "report_type": "checklist",
               "modules": MODULES, "run_code": "true", "crossref": "true"}
     if pcloud_on():
         fields["keep_files"] = "true"
+        fields["rocrate"] = "true"
+        if crate_name:
+            fields["rocrate_name"] = crate_name
     # the sites' own OSF key (OSF_PAT, a GitHub secret; Daniel, 7 December
     # 2026): the OSF requests of the check count against its account, not
     # against the server's key, which stays for the website's visitors (the
@@ -671,7 +680,7 @@ def run_job(name, data, ctype, downloaded=None):
             raise ServerDown(str(e))
         if status.get("status") == "done":
             result = get(f"{SERVER}/jobs/{job['id']}/result")
-            kept = fetch_kept_files(job["id"], status) if pcloud_on() else None
+            kept = fetch_crate(job["id"], status, fetch_kept_files(job["id"], status)) if pcloud_on() else None
             remember_job(None)
             return result, None, kept
         if status.get("status") == "failed":
@@ -693,9 +702,33 @@ def fetch_kept_files(job_id, status):
         with os.fdopen(fd, "wb") as f, urllib.request.urlopen(req, timeout=900) as r:
             shutil.copyfileobj(r, f, 1 << 20)
         kept["zip"] = path
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+    except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as e:
+        # (HTTPException: a download cut off part-way, IncompleteRead, is no OSError)
         os.remove(path)
         kept["error"] = f"could not fetch the .zip from the server: {e}"
+    return kept
+
+
+def fetch_crate(job_id, status, kept):
+    # the .zip of the RO-Crate of a job with rocrate (ro-crate-metadata.json,
+    # each scale as openscales/<code>/<code>.osd, and parts.rds, from which
+    # metacheck writes the crate again without the files), saved in a temporary
+    # file (deleted once it is on pCloud, store_on_pcloud()). Added to `kept`:
+    # `rocrate`, what the server said about it (its status, size and numbers of
+    # files and scales, or `error`), and `crate_zip`, where the .zip was saved.
+    kept["rocrate"] = dict(status.get("rocrate") or {"status": "not given"})
+    if not status.get("rocrate_url"):
+        return kept
+    fd, path = tempfile.mkstemp(suffix=".zip")
+    try:
+        req = urllib.request.Request(f"{SERVER}/jobs/{job_id}/rocrate", headers={"User-Agent": UA})
+        with os.fdopen(fd, "wb") as f, urllib.request.urlopen(req, timeout=300) as r:
+            shutil.copyfileobj(r, f, 1 << 20)
+        kept["crate_zip"] = path
+    except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as e:
+        # (HTTPException: a download cut off part-way, IncompleteRead, is no OSError)
+        os.remove(path)
+        kept["rocrate"]["error"] = f"could not fetch the .zip from the server: {e}"
     return kept
 
 
@@ -704,7 +737,9 @@ def fetch_kept_files(job_id, status):
 # in medrxiv_metacheck, run once by hand), each checked preprint's file, and
 # the .zip of what the checks downloaded from its repositories and the folders
 # its code ran in (keep_files), are put in PCLOUD_FOLDER/<id>/ on Daniel's
-# pCloud (P:\metacheck_downloads). Without the secrets nothing is stored there.
+# pCloud (P:\metacheck_downloads), and next to them the files of the RO-Crate
+# the server wrote (rocrate): ro-crate-metadata.json, openscales/ and
+# parts.rds. Without the secrets nothing is stored there.
 # A file pCloud already has is replaced (pCloud keeps the old one as a
 # revision). A failed upload does not stop the report; the preprint is listed
 # in state.json under `not_stored`.
@@ -774,14 +809,56 @@ def pcloud_fetch(path, limit):
         return None
 
 
+def pcloud_store_crate(folder, crate_path):
+    # every file in the .zip of an RO-Crate (fetch_crate()), put in `folder`
+    # under its own path; the folders in it (openscales/<code>/) are made
+    # first. The openscales folder of an earlier crate is removed before that
+    # (Daniel, 13 December 2026: only the newest crate is needed), so that a
+    # scale that is no longer found leaves no file behind; pCloud's answer
+    # 2005 means there was none. Every file is unpacked before anything is
+    # removed: a .zip that is damaged (zipfile.BadZipFile, or zlib.error for a
+    # file inside it) leaves the earlier crate as it is. Returns the paths
+    # stored.
+    files = []
+    with zipfile.ZipFile(crate_path) as z:
+        for info in z.infolist():
+            parts = [p for p in info.filename.split("/") if p not in ("", ".")]
+            if info.is_dir() or not parts or ".." in parts or len(parts) > 4:
+                continue
+            files.append((parts, z.read(info)))
+    try:
+        pcloud_call("deletefolderrecursive", {"path": f"{folder}/openscales"})
+    except PcloudError as e:
+        if " 2005 " not in str(e):
+            raise
+    stored, made = [], set()
+    for parts, content in files:
+        sub = folder
+        for p in parts[:-1]:
+            sub = f"{sub}/{p}"
+            if sub not in made:
+                pcloud_call("createfolderifnotexists", {"path": sub})
+                made.add(sub)
+        pcloud_upload(sub, parts[-1], data=content)
+        stored.append("/".join(parts))
+    return stored
+
+
 def store_on_pcloud(osf_id, name, data, kept):
     # the preprint's file (data: None when it is already there, as for a
-    # rerun) and the kept .zip in PCLOUD_FOLDER/<osf_id>/; returns what is
-    # stored there (for the result file), or raises PcloudError. The .zip's
-    # temporary file is deleted either way.
+    # rerun), the kept .zip and the files of the RO-Crate in
+    # PCLOUD_FOLDER/<osf_id>/; returns what is stored there (for the result
+    # file), or raises PcloudError when the preprint's file or the .zip could
+    # not be stored. The crate is stored after them, with tries of its own: a
+    # crate that cannot be stored neither sends the .zip again nor makes the
+    # preprint count as not stored; what is returned then has `rocrate_error`.
+    # The temporary files of the two .zips are deleted either way.
     folder = f"{PCLOUD_FOLDER}/{osf_id}"
     kept = dict(kept or {})
     zip_path = kept.pop("zip", None)
+    crate_path = kept.pop("crate_zip", None)
+    crate_files = crate_error = None
+    failures = (urllib.error.URLError, TimeoutError, OSError, ValueError, PcloudError)
     try:
         for attempt in range(3):
             try:
@@ -791,15 +868,35 @@ def store_on_pcloud(osf_id, name, data, kept):
                 if zip_path:
                     pcloud_upload(folder, "files.zip", path=zip_path)
                 break
-            except (urllib.error.URLError, TimeoutError, OSError, ValueError, PcloudError) as e:
+            except failures as e:
                 if attempt == 2:
                     raise PcloudError(str(e)) from None
                 time.sleep(30)
+        for attempt in range(3 if crate_path else 0):
+            try:
+                crate_files = pcloud_store_crate(folder, crate_path)
+                crate_error = None
+                break
+            except (zipfile.BadZipFile, zlib.error) as e:
+                crate_error = f"the server's .zip of the crate cannot be read: {e}"
+                break
+            except failures as e:
+                crate_error = str(e)[:300]
+                if attempt < 2:
+                    time.sleep(30)
+        if crate_error:
+            print(f"{osf_id}: its RO-Crate is not stored on pCloud: {crate_error}", flush=True)
     finally:
         if zip_path:
             os.remove(zip_path)
-    return {"folder": folder, "preprint_file": name,
-            "files_zip": "files.zip" if zip_path else None, "kept_files": kept}
+        if crate_path:
+            os.remove(crate_path)
+    stored = {"folder": folder, "preprint_file": name,
+              "files_zip": "files.zip" if zip_path else None, "kept_files": kept,
+              "rocrate_files": crate_files}
+    if crate_error:
+        stored["rocrate_error"] = crate_error
+    return stored
 
 
 # One preprint of this site at a time on the server (see SERVER_PLACES): the
@@ -1169,7 +1266,7 @@ def check_one(item, state, index, papers_dir, site_dir):
     if not server_idle():
         return "busy"
     print(f"{osf_id}: sending {name} ({len(data) // 1024} KB)", flush=True)
-    result, error, kept = run_job(name, data, ctype)
+    result, error, kept = run_job(name, data, ctype, crate_name=osf_id)
     if item["source"] == "older" and osf_id not in state["tries"]:
         state["backfill_sent"] += 1
     if error:
@@ -1315,7 +1412,7 @@ def recheck_one(item, state, index, papers_dir, site_dir):
     print(f"{osf_id}: checking again (made with metacheck {old.get('metacheck_version')}), from {what} "
           f"({len(data) // 1024} KB)" + (f" and its earlier downloads "
           f"({len(downloaded) // 1024} KB)" if downloaded else ""), flush=True)
-    result, error, kept = run_job(name, data, ctype, downloaded)
+    result, error, kept = run_job(name, data, ctype, downloaded, crate_name=osf_id)
     if error:
         return fail(state, osf_id, error, rerun=True)
     stored = was or None
