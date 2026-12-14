@@ -102,7 +102,7 @@ SERVER_PLACES = 3
 # stat_check, repo_check, data_check and prereg_check (metacheck #695, point 18)
 MODULES = ("power,marginal,prereg_check,ref_pubpeer,ref_retraction,"
            "ref_replication,stat_check,stat_p_exact,stat_p_nonsig,stat_effect_size,"
-           "repo_check,code_check,data_check,codebook_check,ethics_check")
+           "repo_check,code_check,data_check,codebook_check,scale_check,ethics_check")
 MAX_BYTES = 50 * 1024 ** 2      # the server refuses larger files (api.R MAX_UPLOAD_BYTES)
 JOB_WAIT_MINUTES = 85           # the server stops a job after 70 minutes (60, and 10 for its report)
 MAX_TRIES = 2                   # a preprint whose job fails is tried this often
@@ -1780,6 +1780,7 @@ MODULE_FINDINGS = {
     "stat_p_nonsig": summary_findings("stat_p_nonsig"),
     "stat_effect_size": summary_findings("stat_effect_size", effect_size_rows),
     "codebook_check": summary_findings("codebook_check"),
+    "scale_check": summary_findings("scale_check"),
     "repo_check": summary_findings("repo_check"),
     "code_check": summary_findings("code_check"),
     "data_check": summary_findings("data_check", data_rows),
