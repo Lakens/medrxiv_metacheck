@@ -132,6 +132,16 @@ RESTARTED = "The service restarted while the job was running"
 REFUSED_PAUSE = 15 * 60
 REFUSED_TO_BACK = 3
 REFUSED_MAX = 6
+# A version whose PDF medRxiv refuses and whose full-text XML is not there
+# yet (medRxiv adds it 48-72 hours after the PDF, sometimes later) is not
+# counted as refused while it was posted fewer than XML_WAIT_DAYS ago: it
+# waits in state["xml_wait"] and is tried again once a run starts
+# XML_RETRY_HOURS or more after its last try. Before (until 19 December
+# 2026) such a version was refused six times in 75 minutes and listed as
+# failed for good: 12 new versions of older preprints between 13 and 18
+# December (medrxiv_metacheck#16), each 0-2 days after it was posted.
+XML_WAIT_DAYS = 10
+XML_RETRY_HOURS = 24
 BACKFILL_LIMIT = 1000           # older preprints sent to the server, at most
 # A result is current when metacheck CURRENT_FROM or newer made it, after
 # CURRENT_SINCE: the moment that version was installed on the SURF server.
@@ -560,9 +570,52 @@ def queue_again(state, index, papers_dir):
     return n
 
 
+def xml_may_come(rec):
+    # the version was posted fewer than XML_WAIT_DAYS ago, so medRxiv may still
+    # add its full-text XML (XML_WAIT_DAYS)
+    try:
+        posted = dt.date.fromisoformat(rec.get("date") or "")
+    except ValueError:
+        return False
+    return dt.datetime.now(dt.timezone.utc).date() - posted < dt.timedelta(days=XML_WAIT_DAYS)
+
+
+def wait_for_xml(state, item):
+    # takes the item at the front of the queue off it, to wait for its
+    # full-text XML (XML_WAIT_DAYS)
+    now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    note = state.setdefault("xml_wait", {}).setdefault(item["id"], {"since": now})
+    note["item"], note["tried"] = item, now
+    state["refused"].pop(item["id"], None)
+    state["queue"].pop(0)
+    print(f"{item['id']}: medRxiv refused the PDF and has no full-text XML yet; "
+          f"tried again in {XML_RETRY_HOURS} hours or later.", flush=True)
+
+
+def queue_xml_waiting(state):
+    # puts the versions waiting for their full-text XML (wait_for_xml()) whose
+    # last try is XML_RETRY_HOURS old or older at the front of the queue.
+    # Returns how many were added.
+    now = dt.datetime.now(dt.timezone.utc)
+    waiting = state.setdefault("xml_wait", {})
+    n = 0
+    for osf_id in list(waiting):
+        note = waiting[osf_id]
+        tried = dt.datetime.fromisoformat(note["tried"])
+        if now - tried < dt.timedelta(hours=XML_RETRY_HOURS):
+            continue
+        waiting.pop(osf_id)
+        if not any(q["id"] == osf_id for q in state["queue"]):
+            state["queue"].insert(0, note["item"])
+            n += 1
+    return n
+
+
 def known(state, index, osf_id):
     # waiting, skipped, failed, or reported
     if osf_id in state["skipped"] or osf_id in state["failed"]:
+        return True
+    if osf_id in state.get("xml_wait", {}):
         return True
     if any(q["id"] == osf_id for q in state["queue"]):
         return True
@@ -1237,8 +1290,10 @@ def source_down(state, item, e):
 
 
 def check_one(item, state, index, papers_dir, site_dir):
-    # returns "done", "skipped", "failed", or "busy" (the server became busy
-    # during the download; nothing changed)
+    # returns "done", "skipped", "failed", "busy" (the server became busy
+    # during the download; nothing changed), or "xml_later" (medRxiv refused
+    # the PDF of a recent version and has no full-text XML for it yet,
+    # XML_WAIT_DAYS)
     if item["source"] == "rerun":
         return recheck_one(item, state, index, papers_dir, site_dir)
     osf_id = item["id"]      # the name is psyarxiv_metacheck's; here a medRxiv id
@@ -1269,6 +1324,8 @@ def check_one(item, state, index, papers_dir, site_dir):
     except urllib.error.HTTPError as e:
         data = full_text_xml(rec) if is_refusal(e) else None
         if not data:
+            if is_refusal(e) and xml_may_come(rec):
+                return "xml_later"      # XML_WAIT_DAYS
             raise
         name, ctype = f"{base}v{version}.source.xml", "application/xml"
         print(f"{osf_id}: medRxiv refused the PDF; sending its full-text XML", flush=True)
@@ -2020,6 +2077,11 @@ def main():
     if n:
         print(f"{n} preprints are checked again first: a repository's platform did not answer "
               "when they were checked.", flush=True)
+    # the versions waiting for medRxiv's full-text XML (XML_WAIT_DAYS)
+    n = queue_xml_waiting(state)
+    if n:
+        print(f"{n} preprints whose full-text XML medRxiv had not yet made are tried again first.",
+              flush=True)
     try:
         while time.time() < stop_at and (args.max == 0 or sent < args.max):
             try:
@@ -2088,6 +2150,10 @@ def main():
                     outcome = fail(state, item["id"], f"{type(e).__name__}: {e}", item.get("doi"),
                                    rerun=item["source"] == "rerun")
             if outcome == "busy":       # the server became busy during the download
+                continue
+            if outcome == "xml_later":  # no full-text XML yet (XML_WAIT_DAYS)
+                wait_for_xml(state, item)
+                save(state_path, state)
                 continue
             if outcome == "later":      # the preprint site did not answer
                 state["queue"].append(state["queue"].pop(0))
