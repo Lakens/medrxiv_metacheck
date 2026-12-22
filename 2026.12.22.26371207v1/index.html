@@ -1,0 +1,2087 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>MetaCheck Report: Longitudinal Cardiac Progression Prediction
+From ICU Records: Comparing Sequence Models and Temporal Feature
+Gradient Boosting</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+
+
+
+
+
+
+
+
+
+
+
+<style>.back-to-main{display:inline-block;padding:4px 12px;border:1px solid var(--green,#2F6F1C);border-radius:3px;background:#fff;color:var(--green,#2F6F1C);font-size:0.9rem;font-weight:600;text-decoration:none}.back-to-main:hover{background:var(--green,#2F6F1C);color:#fff}.back-bar{max-width:900px;margin:14px auto 0;padding:0 16px}@media print{.back-bar{display:none}}</style><meta property="og:type" content="article">
+<meta property="og:site_name" content="Metacheck">
+<meta property="og:title" content="MetaCheck Report: Longitudinal Cardiac Progression Prediction From ICU Records: Comparing Sequence Models and Temporal Feature Gradient Boosting">
+<meta property="og:description" content="These reports are used to improve and validate Metacheck.">
+<meta property="og:url" content="https://lakens.github.io/psyarxiv_metacheck/2026.12.22.26371207v1/">
+<meta property="og:image" content="https://lakens.github.io/psyarxiv_metacheck/2026.12.22.26371207v1/card.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MetaCheck Report: Longitudinal Cardiac Progression Prediction From ICU Records: Comparing Sequence Models and Temporal Feature Gradient Boosting">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+
+<body><p class="back-bar"><a class="back-to-main" id="back-to-main" href="../">← Back to the main page</a></p>
+
+
+
+
+
+
+
+<style>
+
+@font-face {
+font-family: "Cabin";
+src: url("../fonts/Cabin.ttf") format("truetype");
+font-weight: 400 700;
+font-stretch: 75% 100%;
+font-style: normal;
+}
+:root {
+color-scheme: light;
+--green: #2F6F1C;
+--green-dark: #1E4A10;
+--green-tint: #E3ECDF;
+--bg: #E9E8E5;
+--card: #F4F3F1;
+--line: #CFCDC8;
+--text: #262624;
+--muted: #5E5C58;
+--fix: #9B2C1F;
+--fix-tint: #F6E3DF;
+--improve: #7A4F00;
+--improve-tint: #F4E7C9;
+--improve-line: #C08A1E;
+--decide: #2C5577;
+--decide-tint: #DFE8EF;
+--na-tint: #E4E2DE;
+}
+* { box-sizing: border-box; }
+html, body { background: var(--bg); }
+body {
+margin: 0;
+color: var(--text);
+font-family: "Cabin", "Segoe UI", sans-serif;
+font-size: 17px;
+line-height: 1.55;
+-webkit-font-smoothing: antialiased;
+}
+a { color: var(--green); text-underline-offset: 2px; }
+a:hover { color: var(--green-dark); }
+code, pre { font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; font-size: 0.84em; }
+code { background: #fff; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; overflow-wrap: anywhere; }
+pre { background: #fff; border: 1px solid var(--line); border-radius: 3px; padding: 10px 12px; overflow: auto; }
+pre code { background: none; border: 0; padding: 0; font-size: 1em; }
+
+.masthead { text-align: center; max-width: 900px; margin: 0 auto; padding: 32px 16px 0; }
+.logos { display: flex; justify-content: center; align-items: center; gap: 28px; margin-bottom: 8px; }
+.logos img { height: 64px; width: auto; }
+.masthead h1 { margin: 0; font-size: 2.2rem; font-weight: 700; line-height: 1.2; }
+.masthead .subtitle { margin: 2px 0 0; font-size: 1.15rem; color: var(--muted); overflow-wrap: anywhere; }
+.masthead .meta { margin: 6px 0 0; padding-bottom: 16px; font-size: 0.88rem; color: var(--muted);
+border-bottom: 1px solid var(--green); }
+.mc-main { max-width: 900px; margin: 0 auto; padding: 0 16px 48px; }
+.mc-intro { margin: 22px 0 18px; }
+
+.counts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 22px 0 32px; }
+.count { display: block; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--line);
+border-radius: 4px; padding: 10px 12px; text-decoration: none; color: var(--text); }
+a.count:hover { color: var(--text); background: #fff; }
+.count b { display: block; font-size: 1.9rem; line-height: 1.1; }
+.count span { font-size: 0.92rem; color: var(--muted); }
+.count.fix { border-top-color: var(--fix); } .count.fix b { color: var(--fix); }
+.count.improve { border-top-color: var(--improve-line); } .count.improve b { color: var(--improve); }
+.count.decide { border-top-color: var(--decide); } .count.decide b { color: var(--decide); }
+.count.fine { border-top-color: var(--green); } .count.fine b { color: var(--green); }
+.count.zero { opacity: 0.55; }
+@media (max-width: 640px) { .counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+h2 { font-size: 1.35rem; margin: 36px 0 12px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+h2 .n { color: var(--muted); font-weight: 400; }
+
+.check { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--line);
+border-radius: 4px; padding: 14px 18px 12px; margin: 0 0 14px; }
+.check.fix { border-left-color: var(--fix); }
+.check.improve { border-left-color: var(--improve-line); }
+.check.decide { border-left-color: var(--decide); }
+.check-head p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin: 0 0 10px; }
+.check-title { font-weight: 700; font-size: 1.12rem; }
+.where { font-size: 0.82rem; color: var(--muted); margin-left: auto; }
+.tag { display: inline-block; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.03em; line-height: 1.6;
+text-transform: uppercase; padding: 0 8px; border-radius: 3px; white-space: nowrap; }
+.tag.fix { color: var(--fix); background: var(--fix-tint); }
+.tag.improve { color: var(--improve); background: var(--improve-tint); }
+.tag.decide { color: var(--decide); background: var(--decide-tint); }
+.tag.fine { color: var(--green); background: var(--green-tint); }
+.tag.info, .tag.na { color: var(--muted); background: var(--na-tint); }
+.rows { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); gap: 6px 14px; }
+.rows > .label { font-weight: 700; font-size: 0.92rem; color: var(--muted); padding-top: 1px; }
+.rows > .text { min-width: 0; }
+.rows > .text.todo { font-weight: 600; }
+.rows p { margin: 0 0 4px; }
+.rows ul, .rows ol { margin: 0 0 4px; padding-left: 1.1em; }
+@media (max-width: 640px) {
+.rows { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.rows > .label { padding-top: 6px; }
+}
+details { margin-top: 10px; }
+details > summary { cursor: pointer; color: var(--green); font-weight: 600; font-size: 0.95rem; }
+details > summary:hover { color: var(--green-dark); }
+details[open] > summary { margin-bottom: 8px; }
+.fold { background: #fff; border: 1px solid var(--line); border-radius: 3px; padding: 10px 12px; overflow-x: auto; }
+.fold > p:first-child { margin-top: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th { text-align: left; background: var(--green-tint); color: var(--text); font-weight: 700; }
+th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th.dt-right, td.dt-right { text-align: right; }
+table strong { color: var(--fix); }
+
+.done { background: var(--card); border: 1px solid var(--line); border-radius: 4px; }
+.done-row { display: grid; grid-template-columns: 7.5em 15em minmax(0, 1fr); gap: 4px 12px;
+padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 0.95rem; }
+.done-row:last-child { border-bottom: 0; }
+.done-row > div { min-width: 0; }
+.done-row .tag { justify-self: start; align-self: start; margin-top: 2px; }
+.done-row .t { font-weight: 600; }
+.done-row .d { color: var(--muted); }
+.done-row p { margin: 0 0 4px; }
+@media (max-width: 720px) { .done-row { grid-template-columns: minmax(0, 1fr); } }
+.more > details { background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 10px 14px; margin: 0 0 10px; }
+.more > details > summary { font-size: 1rem; }
+footer { max-width: 900px; margin: 0 auto; padding: 16px 16px 40px; border-top: 1px solid var(--green);
+text-align: center; font-size: 0.88rem; color: var(--muted); }
+@media print {
+html, body { background: #fff; }
+.check, .done-row, .count { break-inside: avoid; }
+}
+</style>
+<header class="masthead">
+<div class="logos">
+<a class="logo-home" href="../" aria-label="Back to the main page"><img role="img" aria-label="logo" src="../images/logo.png" alt="logo"></a>
+</div>
+<h1>
+MetaCheck Report
+</h1>
+<p class="subtitle">
+Longitudinal Cardiac Progression Prediction From ICU Records: Comparing
+Sequence Models and Temporal Feature Gradient Boosting
+</p>
+<p class="meta">
+2026-12-22 · Metacheck 0.6.1.16 · DOI 10.64898/2026.12.22.26371207
+</p>
+</header>
+<div class="mc-main">
+<nav class="counts" aria-label="Results">
+<a class="count fix" href="#fix"><b>1</b><span>to fix</span></a><span class="count improve zero"><b>0</b><span>to check</span></span><span class="count decide zero"><b>0</b><span>to decide by
+hand</span></span><a class="count fine" href="#fine"><b>1</b><span>fine</span></a><a class="count na" href="#na"><b>14</b><span>not
+applicable</span></a>
+</nav>
+<h2 id="fix">To fix <span class="n">(1)</span></h2>
+<div class="check fix">
+<div class="check-head">
+<p><span class="tag fix">To fix</span> <span class="check-title">Exact
+P-Values</span></p>
+</div>
+<div class="rows">
+<div class="label">
+<p>What we found</p>
+</div>
+<div class="text">
+<p>We found 2 imprecise <em>p</em> values out of 2 detected <em>p</em>
+values.</p>
+</div>
+</div>
+<details>
+<summary>
+Show details
+</summary>
+<div class="fold">
+<p>Reporting <em>p</em> values imprecisely (e.g., <em>p</em> &lt; .05)
+reduces transparency, reproducibility, and re-use (e.g., in <em>p</em>
+value meta-analyses). Best practice is to report exact p-values with
+three decimal places (e.g., <em>p</em> = .032) unless <em>p</em> values
+are smaller than 0.001, in which case you can use <em>p</em> &lt;
+.001.</p>
+<p>This module sometimes flags false positives when sentences discuss
+how p-value thresholds were set. It can also miss an imprecise p-value
+that is reported against a threshold (e.g., “decreased at the <em>p</em>
+&lt; .05 significance threshold”).</p>
+<div class="dt-static-wrap"><table class="dt-static"><colgroup><col style="width:10%" /><col style="width:90%" /></colgroup><thead><tr><th>P-Value</th><th>Text</th></tr></thead><tbody><tr><td>p-value &lt;0.002</td><td>In the pre-specified paired comparison (Table 4), the differences, gradient boosting minus sequence model, were 0.042 (0.027-0.058) in AUROC (two-sided bootstrap p-value &lt;0.002) and 0.048 (0.030-0.068) in AUPRC (p-value &lt;0.002); both 95% intervals lie above zero, in favour of gradient boosting.</td></tr><tr><td>p-value &lt;0.002</td><td>In the pre-specified paired comparison (Table 4), the differences, gradient boosting minus sequence model, were 0.042 (0.027-0.058) in AUROC (two-sided bootstrap p-value &lt;0.002) and 0.048 (0.030-0.068) in AUPRC (p-value &lt;0.002); both 95% intervals lie above zero, in favour of gradient boosting.</td></tr></tbody></table></div>
+<details>
+<summary>
+Learn More
+</summary>
+<p>The APA manual states: Report exact <em>p</em> values (e.g.,
+<em>p</em> = .031) to two or three decimal places. However, report
+<em>p</em> values less than .001 as <em>p</em> &lt; .001. However, 2
+decimals is too imprecise for many use-cases (e.g., a <em>p</em> value
+meta-analysis), so report <em>p</em> values with three digits.</p>
+<p>American Psychological Association (2020). <em>Publication manual of
+the American Psychological Association</em>, 7 edition. American
+Psychological Association.</p>
+</details>
+</div>
+</details>
+</div>
+<h2 id="info">For information <span class="n">(1)</span></h2>
+<div class="done">
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag info">Info</span></p>
+</div>
+<div class="t">
+<p><a href="#detail-3">Preregistration Check</a></p>
+</div>
+<div class="d">
+<p>No preregistration links were found.</p>
+</div>
+</div>
+</div>
+<h2 id="fine">Fine <span class="n">(1)</span></h2>
+<div class="done">
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag fine">Fine</span></p>
+</div>
+<div class="t">
+<p><a href="#detail-1">Ethics Approval Check</a></p>
+</div>
+<div class="d">
+<p>All papers that appeared to report data about people or animals that
+need an ethics statement contained one.</p>
+</div>
+</div>
+</div>
+<h2 id="na">Not applicable <span class="n">(14)</span></h2>
+<div class="done">
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag na">N/A</span></p>
+</div>
+<div class="t">
+<p><a href="#detail-2">Power Analysis Check</a></p>
+</div>
+<div class="d">
+<p>No power analyses were detected.</p>
+</div>
+</div>
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag na">N/A</span></p>
+</div>
+<div class="t">
+<p>Marginal Significance</p>
+</div>
+<div class="d">
+<p>No effects were described with terms related to ‘marginally
+significant’.</p>
+</div>
+</div>
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag na">N/A</span></p>
+</div>
+<div class="t">
+<p>StatCheck</p>
+</div>
+<div class="d">
+<p>No detectable t- or F-tests. StatCheck currently only detects
+statistics written in APA format.</p>
+</div>
+</div>
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag na">N/A</span></p>
+</div>
+<div class="t">
+<p>Non-Significant P Value Check</p>
+</div>
+<div class="d">
+<p>We detected no nonsignificant p values.</p>
+</div>
+</div>
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag na">N/A</span></p>
+</div>
+<div class="t">
+<p>Effect Sizes in t-tests and F-tests</p>
+</div>
+<div class="d">
+<p>No t-tests or F-tests were detected.</p>
+</div>
+</div>
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag na">N/A</span></p>
+</div>
+<div class="t">
+<p><a href="#detail-9">Repository Check</a></p>
+</div>
+<div class="d">
+<ul>
+<li>The paper links to or names a repository registered at re3data.org
+(PhysioNet), which we list but cannot read.</li>
+</ul>
+</div>
+</div>
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag na">N/A</span></p>
+</div>
+<div class="t">
+<p>Code Check</p>
+</div>
+<div class="d">
+<p>We found 0 R, 0 Python, 0 SAS, 0 SPSS, 0 Stata, 0 Mplus, 0 MATLAB,
+and 0 JASP code files.</p>
+</div>
+</div>
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag na">N/A</span></p>
+</div>
+<div class="t">
+<p>Data Check</p>
+</div>
+<div class="d">
+<p>We found no files to analyse.</p>
+</div>
+</div>
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag na">N/A</span></p>
+</div>
+<div class="t">
+<p>Codebook Check</p>
+</div>
+<div class="d">
+<p>We found no extracted data columns to check against a codebook.</p>
+</div>
+</div>
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag na">N/A</span></p>
+</div>
+<div class="t">
+<p>Scale Check</p>
+</div>
+<div class="d">
+<p>We found no columns in the shared data that could be the items of a
+scale.</p>
+</div>
+</div>
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag na">N/A</span></p>
+</div>
+<div class="t">
+<p>Reproducibility Check</p>
+</div>
+<div class="d">
+<ul>
+<li>We found no R or Python code files to assess for
+reproducibility.</li>
+</ul>
+</div>
+</div>
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag na">N/A</span></p>
+</div>
+<div class="t">
+<p><a href="#detail-15">PubPeer Comments</a></p>
+</div>
+<div class="d">
+<p>No references with comments in PubPeer were found.</p>
+</div>
+</div>
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag na">N/A</span></p>
+</div>
+<div class="t">
+<p><a href="#detail-16">RetractionWatch</a></p>
+</div>
+<div class="d">
+<p>No citations to articles in the RetractionWatch database were
+found.</p>
+</div>
+</div>
+<div class="done-row">
+<div class="tagcell">
+<p><span class="tag na">N/A</span></p>
+</div>
+<div class="t">
+<p><a href="#detail-17">Replication Check</a></p>
+</div>
+<div class="d">
+<p>No citations to articles in the FLoRA database were found.</p>
+</div>
+</div>
+</div>
+<h2 id="more-detail">More detail</h2>
+<div class="more">
+<details id="detail-1">
+<summary>
+Ethics Approval Check
+</summary>
+<div class="fold">
+<p>The paper appears to analyse records about individual people that the
+authors obtained for this study, and it has an ethics statement.</p>
+<p>We based this on:</p>
+<blockquote>
+<p>The corrected results are internal estimates for one center, with a
+single pre-specified comparison and exploratory secondary analyses.</p>
+</blockquote>
+<blockquote>
+<p>It is a secondary analysis of the deidentified MIMIC-IV database: the
+Institutional Review Board at the Beth Israel Deaconess Medical Center
+granted a waiver of informed consent and approved the sharing of the
+MIMIC-IV research resource (Johnson et al., 2023), and the data were
+accessed under the PhysioNet Credentialed Health Data Use Agreement.</p>
+</blockquote>
+<blockquote>
+<p>Table 9: Item identifiers of three extracted variables, checked
+against the MIMIC-IV Clinical Database Demo v2.2 dictionaries
+(d_labitems, d_items). All other vital-sign and laboratory identifiers
+matched their intended labels.</p>
+</blockquote>
+<p>Ethics statement:</p>
+<blockquote>
+<p>It is a secondary analysis of the deidentified MIMIC-IV database: the
+Institutional Review Board at the Beth Israel Deaconess Medical Center
+granted a waiver of informed consent and approved the sharing of the
+MIMIC-IV research resource (Johnson et al., 2023), and the data were
+accessed under the PhysioNet Credentialed Health Data Use Agreement.</p>
+</blockquote>
+<blockquote>
+<p>No separate ethics approval was obtained from the authors’
+institution.</p>
+</blockquote>
+</div>
+</details>
+<details id="detail-2">
+<summary>
+Power Analysis Check
+</summary>
+<div class="fold">
+<p>No power analyses were detected.</p>
+<details>
+<summary>
+Learn More
+</summary>
+<p>Power analyses need to contain the following information to be
+interpretable: the type of power analysis, the statistical test, the
+software used, sample size, critical alpha criterion, power level,
+effect size, and an effect size metric. In addition, it is recommended
+to make sure the power analysis is reproducible (by sharing the code, or
+a screenshot, of the power analysis), and to provide good arguments for
+why the study was designed to detect an effect of this size.</p>
+<p>For an a-priori power analysis, where the sample size is determined,
+reporting all information would look like:</p>
+<blockquote>
+<p>An a priori power analysis for an independent samples t-test,
+conducted using the pwr.t.test function from pwr (Champely, 2020),
+indicated that for a Cohen’s d = 0.5, an alpha level of 0.05, and a
+desired power level of 80% required at least 64 participants in each
+group.</p>
+</blockquote>
+<p>For a sensitivity power analysis, this sentence would look like:</p>
+<blockquote>
+<p>A sensitivity power analysis for an independent samples t-test,
+conducted using the pwr.t.test function from pwr (Champely, 2020),
+indicated that with 64 participants in each group, and an alpha level of
+0.05, a desired power level of 80% was reached for an effect size of d =
+0.5.</p>
+</blockquote>
+</details>
+</div>
+</details>
+<details id="detail-3">
+<summary>
+Preregistration Check
+</summary>
+<div class="fold">
+<p>No preregistration links were found.</p>
+<p>The article states that the study was not preregistered:</p>
+<blockquote>
+<p>The study was not registered.</p>
+</blockquote>
+</div>
+</details>
+<details id="detail-9">
+<summary>
+Repository Check
+</summary>
+<div class="fold">
+<h4 id="repositories-we-recognise-but-cannot-read">Repositories we
+recognise but cannot read</h4>
+<p>The paper links to or names a repository registered at re3data.org
+that metacheck does not read. We list it, but cannot check its files or
+whose deposit it is.</p>
+<div class="dt-static-wrap"><table class="dt-static"><thead><tr><th>Repository</th><th>Found</th><th>Access</th></tr></thead><tbody><tr><td><a href="https://physionet.org/" target="_blank">PhysioNet</a></td><td>named in the text</td><td>open</td></tr></tbody></table></div>
+<h4 id="whose-deposits">Whose Deposits</h4>
+<div class="dt-static-wrap"><table class="dt-static"><thead><tr><th>Repository</th><th>Cited in</th><th>Whose</th><th>Why</th></tr></thead><tbody><tr><td><a href="https://physionet.org/" target="_blank">physionet.org/</a></td><td>text</td><td>the authors&#39;, for this paper</td><td>a link in the main text, not shown to be anyone else&#39;s</td></tr></tbody></table></div>
+<p>README files were found in all repositories.</p>
+</div>
+</details>
+<details id="detail-15">
+<summary>
+PubPeer Comments
+</summary>
+<div class="fold">
+<p>We checked 29 of 37 references; 8 had no DOI. No references with
+comments in PubPeer were found.</p>
+</div>
+</details>
+<details id="detail-16">
+<summary>
+RetractionWatch
+</summary>
+<div class="fold">
+<p>We checked 29 of 37 references; 8 had no DOI. No citations to
+articles in the RetractionWatch database were found.</p>
+</div>
+</details>
+<details id="detail-17">
+<summary>
+Replication Check
+</summary>
+<div class="fold">
+<p>We checked 29 of 37 references; 8 had no DOI. No citations to
+articles in the FLoRA database were found.</p>
+</div>
+</details>
+<details>
+<summary>
+How Ethics Approval Check works
+</summary>
+<div class="fold">
+<p>This module searches for statements of ethics approval, IRB approval,
+institutional review board approval, and related terms.</p>
+<p>Patterns are designed to capture:</p>
+<p><strong>Human research committee names</strong> -
+<code>Institutional Review Board</code> / IRB (US standard), also
+<code>Internal Review Board</code> -
+<code>Independent Ethics Committee</code> / IEC (ICH-GCP international
+clinical trial term); not <code>IEC</code> followed by a number, which
+is a technical standard - <code>Ethical/Ethics Review Board</code>
+(generic) -
+<code>Ethics (Advisory/Review) Committee/Board/Panel/Sub-committee/Commission</code>,
+in the singular or plural -
+<code>Research Ethics Committee/Board/Panel</code> (UK/Canada/Australia)
+- <code>Medical Ethics Committee</code>,
+<code>Bioethics Committee/Commission</code>,
+<code>Ethikkommission</code> -
+<code>Ethical Review Authority/Unit/Office/Agency</code> -
+<code>Human Subjects/Research Committee</code> /
+<code>Human Research Ethics (Advisory) Panel</code> -
+<code>Human Research Protection Office/Program</code>,
+<code>Office for Human Subjects Protection</code> -
+<code>Committee for/on the Protection of Human Subjects</code> -
+<code>Committee(s) on/for (Medical and Health) Research Ethics</code> -
+<code>Office of Research Ethics</code> - Abbreviations: IEC, REC, REB,
+ERB, METC, DEC. REC/REB/ERB/DEC are short enough to collide with
+unrelated jargon (e.g. <code>REC</code> as a recognition-heuristic model
+abbreviation, <code>DEC</code> as a decision-task label,
+<code>Reb</code> as an author surname), so these four require an
+ethics/approval/committee/board/panel/institutional/ protocol word
+within ~30 characters in the same sentence. IRB and IEC are kept
+unconstrained as they are not observed to collide in practice. - Dutch:
+<code>Medisch-ethische toetsingscommissie</code> (METC) - French:
+<code>Comité d&#39;éthique</code> / <code>Comité d&#39;Ethique</code></p>
+<p><strong>Animal research committee names</strong> -
+<code>Institutional Animal Care and Use Committee</code> / IACUC (US
+standard) - Any sentence containing <code>animal(s)</code> and
+<code>committee</code> (or <code>board</code>/<code>panel</code>) within
+~5 words of each other — catches
+<code>Experimental Animal Care and Use Committee</code>,
+<code>Animal Ethics Committee</code>, <code>Animal Welfare Board</code>,
+<code>Animal Welfare Ethical Review Body</code>, etc. - UK:
+<code>Animal Welfare Ethical Review Body</code> / AWERB - Dutch:
+<code>Dierexperimentencommissie</code> / DEC (see DEC constraint above);
+<code>Instantie voor Dierenwelzijn</code> / IvD - German:
+<code>Tierversuchskommission</code> / TvK (advisory committee under §15
+Tierschutzgesetz) - French:
+<code>Comité d&#39;éthique en expérimentation animale</code> / CEEA;
+<code>Comité d&#39;éthique animale</code> - Spanish:
+<code>Comité de ética en experimentación animal</code> / CEEA</p>
+<p><strong>Approval phrasing</strong> -
+<code>Ethics/Ethical (approval|clearance) [was] (granted|obtained|received|given|secured)</code>
+- <code>Ethically approved</code> -
+<code>Approved by the (ethics|irb|institutional|independent|local|review|research) ...</code>
+-
+<code>This/The study/protocol/experiment/procedures/methods/research [was] (approved|reviewed) by</code>
+- <code>Study was ethically approved</code> -
+<code>(Followed|met|follow) the ethical (guidelines|standards|requirements)</code>
+- <code>In accordance with ... ethical (guidelines|standards)</code> -
+<code>Ethics protocol</code> -
+<code>Approved under (protocol|reference|number)</code></p>
+<p><strong>Waiver / exemption</strong> -
+<code>Ethics/Ethical (waiver|exemption)</code> -
+<code>IRB (waiver|exemption|exempt)</code> -
+<code>Exempted from (ethics|irb|institutional review)</code> -
+<code>Waived by the (ethics|irb|institutional|review) (committee|board)</code>
+- <code>Deemed exempt</code> - Ethics review that was not needed:
+<code>Ethics review was not required</code>,
+<code>did not require further ethical review</code>,
+<code>exempt from formal human   research ethics review</code>,
+<code>no new institutional ethics review</code></p>
+<p>A template line the authors have not filled in (“[Add ethics approval
+… here.]”) is not a statement.</p>
+<p><strong>Declaration of Helsinki</strong> -
+<code>Declaration of Helsinki</code> /
+<code>Helsinki Declaration</code></p>
+<p>Patterns are NOT designed to capture: - General ethical
+considerations or ethical dilemmas in study content - Mentions of
+“ethics” in theoretical or philosophical contexts - Author approval of a
+manuscript (e.g. “all authors approved the final version”) - Ethical
+behaviour as a measured variable (e.g. “ethical decision-making”) - URLs
+containing “ethics” in path components</p>
+<p><strong>When a statement is expected</strong></p>
+<p>The module sorts each paper by where its data came from (the internal
+<code>.data_source()</code>; the signs and how the rule was tested are
+described in <code>R/data-source.R</code>): - <code>own</code>: the
+authors collected data from people or animals, for this paper, in an
+earlier study of their own, or (a protocol) will collect them; -
+<code>existing_records</code>: records about individual people that the
+authors obtained for this study, such as hospital records or a cohort; -
+<code>existing_unclear</code>: existing data about people from a source
+the module could not identify; - <code>open_resource</code>: an open
+resource any researcher can use, such as UK Biobank or NHANES; -
+<code>none</code>: no data about people or animals (a review,
+simulation, commentary, theory, tutorial, coding of published papers, or
+figures about groups); - <code>uncertain</code>: the signs were missing
+or pointed both ways; - <code>no_text</code>: the paper has no text.</p>
+<p>A statement is expected for <code>own</code>,
+<code>existing_records</code> and <code>existing_unclear</code>. A paper
+without a statement in these classes, or in <code>uncertain</code>, is
+flagged. The module reads the text, and the results of
+<code>power</code>, <code>stat_p_exact</code>, <code>stat_check</code>,
+<code>repo_check</code>, <code>data_check</code> and
+<code>prereg_check</code> when they ran before it (run it after them);
+without <code>stat_p_exact</code>, it finds the p-values in the
+text.</p>
+<p>On 199 PsyArXiv and medRxiv preprints labelled after the rule was
+fixed, the module decided right whether a statement is needed for 86.9%
+(the earlier live-data search: 83.4%). Its main errors: other people’s
+studies described in the words of a new study, records and specimens
+described only as counts, and open resources the paper does not call
+open.</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-ethics-check.html">metacheck
+manual</a>.</p>
+</div>
+</details>
+<details>
+<summary>
+How Power Analysis Check works
+</summary>
+<div class="fold">
+<p>This module uses regular expressions to identify sentences that
+contain a statistical power analysis. If specified by the user, it also
+uses a large language model (LLM) to extract information reported in
+power analyses, including the statistical test, sample size, alpha
+level, desired level of power, and magnitude and type of effect
+size.</p>
+<p>The Power Analysis Check module uses regular expressions to identify
+sentences that contain a statistical power analysis. Without the use of
+an LLM, the module uses regular expressions to classify the power
+analysis as a-priori, sensitivity or post-hoc. With the use of an LLM,
+it checks if the power analysis is reported with all required
+information.</p>
+<p>The regular expressions can miss power analyses, or fail to classify
+them correctly. The type of power analysis is often difficult to
+classify, which can easily be solved by explicitly specifying the type
+of power analysis as ‘a-priori’, ‘sensitivity’, or ‘post-hoc’. Note that
+‘post-hoc’ or ‘observed’ power is rarely useful. The LLM can fail to
+identify information in the paper, and will not have access to
+information in paragraphs in the paper other than those that contain the
+word ‘power’. This package was validated by the Metacheck team on
+articles in Psychological Science.</p>
+<p>This module was developed by Lisa DeBruine, Daniel Lakens and
+Cristian Mesquida</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-power.html">metacheck
+manual</a>.</p>
+<div class="validation">
+<p>Validation: In a sample of 128 papers with 246 instances of power
+statements, 203 were correctly detected (true positives), 22 were missed
+(false negatives) and 21 were incorrectly detected (false positives).
+Overall, among all instances flagged as power statements, 90.6% were
+correct (positive predictive value).</p>
+</div>
+</div>
+</details>
+<details>
+<summary>
+How Preregistration Check works
+</summary>
+<div class="fold">
+<p>Retrieve information from preregistrations in a standardised way, and
+make them easier to check.</p>
+<p>The Preregistration Check module identifies preregistrations on the
+OSF and AsPredicted based on links in the manuscript, retrieves the
+preregistration text, and organizes the information into a template. The
+module retrieves text from the OSF with its API, and from AsPredicted
+with ResearchBox’s API when a ResearchBox key is set (see
+<code>rbox_token()</code>), or else from the preregistration’s web page.
+The information in the preregistration is returned. An AsPredicted link
+that could not be read is named in the report, with the reason.</p>
+<p>The module can’t extract information from non-structured
+preregistration templates (i.e., where the preregistration is uploaded
+in a single text field) and it can’t retrieve information in
+preregistrations that are stored as text documents on the OSF.</p>
+<p>When the article links an OSF project and not the registration, the
+registrations made from that project are read, and the report says that
+the article links the project. When the sentence with the link says the
+study was registered, and no registration was made from the project, the
+report says so and the check is yellow: a project can be changed after
+the fact. An Open-Ended Registration, the OSF’s free-text template that
+is also used to store a fixed copy of files, counts as a preregistration
+only when the article says, without denying it, that the study was
+preregistered, or the sentence with the link says it was registered;
+otherwise it is named in the report and not counted
+(<code>open_ended_not_counted</code>). The OSF is asked once per linked
+id, and the answers are kept for the session
+(<code>osf_cache_clear()</code>).</p>
+<p>The module also finds the registration numbers of other study
+registries in the text and links of the article
+(<code>registration_ids()</code>): ClinicalTrials.gov, ISRCTN, the EU
+registers (EudraCT, CTIS), the WHO’s primary clinical trial registries
+(ANZCTR, ChiCTR, DRKS, CTRI, jRCT and UMIN, PACTR, IRCT, the Netherlands
+Trial Register, ReBEC, CRiS, TCTR and others), PROSPERO and INPLASY, the
+AEA RCT Registry, EGAP, RIDIE, PreclinicalTrials.eu and the Animal Study
+Registry. These are named in the report with a link to the record where
+one can be made, and returned as <code>registrations</code>; they are
+not counted in <code>preregistration</code>. The summary table gives
+their number (<code>registrations_other</code>) and the numbers
+themselves (<code>registration_ids</code>). The study’s own
+registrations on ClinicalTrials.gov (<code>ctgov_info()</code>, up to
+100 in one request), ISRCTN (<code>isrctn_info()</code>, up to 40 in one
+request), DRKS (<code>drks_info()</code>, one request every 10 seconds),
+the EU Clinical Trials Register (<code>euctr_info()</code>, up to 5 in
+one request), CTIS (<code>ctis_info()</code>, one request each), the AEA
+RCT Registry (<code>aea_info()</code>, one request each),
+PreclinicalTrials.eu (<code>pcte_info()</code>, all in one request), the
+Animal Study Registry (<code>asr_info()</code>, its DataCite metadata),
+INPLASY (<code>inplasy_info()</code>, the protocol’s PDF) , PROSPERO
+(<code>prospero_info()</code>, one request each) and, from a snapshot of
+the WHO ICTRP when there is one (<code>ictrp_info()</code>, no
+requests), the other registries of the WHO network (ANZCTR, ChiCTR,
+CRiS, CTRI, jRCT and UMIN, IRCT, PACTR, the Dutch register and others)
+are read. For ClinicalTrials.gov the report gives when each was
+registered and the study started, the sample size and the primary
+outcomes; ClinicalTrials.gov gives the current version of a
+registration, which may have been changed since the study started. For
+ISRCTN, which keeps the earlier text of a changed item, it gives when
+the trial was registered and recruitment started, which items have
+changed, and the primary outcomes as registered. For PROSPERO, which
+keeps every version, it gives when the review was registered and
+started, how far the review was when it was registered, which items have
+changed since, and the main outcomes as registered. They are returned as
+<code>registration_info</code>, and <code>registered_after_start</code>
+in the summary table counts those registered after the study started
+(for a review on PROSPERO: after data extraction had started), which
+makes the check yellow. The content of the other registries is not read
+yet.</p>
+<p>The summary table also says what the article itself states:
+<code>not_preregistered</code> (with the sentence in
+<code>not_preregistered_statement</code>) when it says the study was not
+preregistered, and <code>registered_report</code> when the article type
+or the title names a Registered Report.</p>
+<p>In the table, <code>sample_size_text</code> is the answer about the
+sample size as it was written, and <code>sample_size</code> the sample
+size as a whole number only when the whole answer is one (“120”,
+“1,200”; not “14 people”), as the other registries give it.</p>
+<p>If you want to extend the package to be able to download information
+from other registries, reach out to the Metacheck development team.</p>
+<p>This module was developed by Daniel Lakens and Lisa DeBruine</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-prereg-check.html">metacheck
+manual</a>.</p>
+</div>
+</details>
+<details>
+<summary>
+How Marginal Significance works
+</summary>
+<div class="fold">
+<p>List all sentences that describe an effect as ‘marginally
+significant’.</p>
+<p>The marginal module searches for regular expressions that match a
+predefined pattern. The list of terms is a subset of those listed in a
+<a href="https://web.archive.org/web/20251001114321/https://mchankins.wordpress.com/2013/04/21/still-not-significant-2/">blog
+post by Matthew Hankins</a>. The module returns all sentences that match
+terms describing ‘marginally significant’ results.</p>
+<p>Some of the terms identified might not be problematic in some
+contexts, and there are ways to describe ‘marginal significance’ that
+are not detected by the module.</p>
+<p>This module was developed by Daniel Lakens</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-marginal.html">metacheck
+manual</a>.</p>
+<div class="validation">
+<p>Validation: In a sample of 51 papers with 87 statements, this module
+correctly identified 38 statements (true positives) and incorrectly
+flagged 22 statements (false positives). It failed to detect 27
+statements. Thus, among all statements flagged by the module, 63% were
+genuine cases (positive predictive value). However, the module missed
+42% of all true statements (false negative rate). This validation was
+made with an earlier, looser pattern; the pattern now requires
+“significant” or “significance” to follow the trigger word closely
+(#695).</p>
+</div>
+</div>
+</details>
+<details>
+<summary>
+How StatCheck works
+</summary>
+<div class="fold">
+<p>Check consistency of p-values and test statistics</p>
+<p>The Statcheck module runs Statcheck. Statcheck searches for regular
+expressions that match a predefined pattern, and identifies APA reported
+statistical tests. More information on the package can be found at <a href="https://github.com/cran/statcheck" class="uri">https://github.com/cran/statcheck</a>. The module only
+returns Statcheck results for t-tests and F-tests, as these are the only
+tests which have been validated, see <a href="https://osf.io/preprints/psyarxiv/tcxaj_v1/" class="uri">https://osf.io/preprints/psyarxiv/tcxaj_v1/</a>.</p>
+<p>Statcheck was developed by Michèle Nuijten and Sascha Epskamp.</p>
+<p>Statcheck considers p = 0.000 an error, as you should report p &lt;
+0.001. Furthermore, p &lt; 0.03 is an error if the p-value was 0.031,
+and one should simply report exact p-values (p = 0.031). When the
+sentence of a test says it is one-sided (“one-tailed”, “one-sided” or
+“directional”), a p-value that fits a one-sided test counts as
+consistent (statcheck’s <code>OneTailedTxt</code> setting; #695). When
+the paper says anywhere that its tests are one-sided, a p-value that
+fits a one-sided test in either direction counts as consistent too: half
+the two-sided p, or 1 minus that half for an effect against the
+predicted direction. Equivalence tests (TOST) are left out, as their
+p-values do not test the difference. A statistic written with “&lt;” or
+“&gt;” is read as a bound, and in a sentence about equal variances an
+F-test’s two-sided p (twice the one-tailed p) counts as consistent. For
+more information, see <a href="https://statcheck.io/">StatCheck</a>.</p>
+<p>This module only checks statistical results reported in the running
+text of the manuscript. It cannot (yet) process statistics reported only
+in tables.</p>
+<p>This module was developed by Daniel Lakens and Lisa DeBruine</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-stat-check.html">metacheck
+manual</a>.</p>
+<div class="validation">
+<p>Validation: In a sample of 685 tests with 34 instances of
+inconsistent reporting, Statcheck correctly detected 34 of them, and
+incorrectly identified 26. Therefore 0% of true instances were missed,
+and 43% of detections were false positives. See <a href="https://osf.io/preprints/psyarxiv/tcxaj_v1/" class="uri">https://osf.io/preprints/psyarxiv/tcxaj_v1/</a> for more
+details of the validation.</p>
+</div>
+</div>
+</details>
+<details>
+<summary>
+How Exact P-Values works
+</summary>
+<div class="fold">
+<p>List any p-values reported with insufficient precision (e.g., p &lt;
+.05 or p = n.s.), reported as exactly zero (e.g., p = .000), or
+impossible (below 0 or above 1, e.g., p = -.22).</p>
+<p>This module uses regular expressions to identify p-values. It will
+flag any values reported as p &gt; ? or p &lt; numbers greater than
+.001. It will also flag p-values reported as exactly zero (e.g., p =
+.000, p = 0.00), which are mathematically impossible — p-values are
+never exactly zero and should instead be reported as p &lt; .001.</p>
+<p>A p-value that is not the result of a test is not flagged: a table
+note (“* p &lt; .05, ** p &lt; .01”), a figure legend (“Asterisks
+indicate significant differences (p &lt; .05)”, “Values in bold are
+significant at p &lt; .05”) or a stated threshold (“p &lt; .05 was
+considered significant”, “thresholded at p &lt; .001”). GROBID often
+puts such notes into the running text, so each p-value is judged by the
+words in its own clause (the text up to a “;” or a full stop), and never
+left out when a test statistic belongs to it (“F(1, 7) = 8.03, # p &lt;
+.05”). The column <code>not_a_test</code> of the table says why a
+p-value was left out (“marker”, “threshold”, “legend” or “named”).</p>
+<p>A p-value with the name of a correction or a test after the p (“pFWE
+&lt; .05”, “padj &lt; 0.05”, “p Wilcoxon = .02”) is flagged only when a
+test statistic comes before it in its clause (“t(37) = 7.17, p FWE &lt;
+.05”). Without one it is mostly the rule that decided what was
+significant (“genes with padj &lt; 0.05 were selected”); such a p-value
+is “named” in <code>not_a_test</code>. Notes in other forms, such as a
+marker after the p-value (“p &lt; .05 (*)“), are still flagged.</p>
+<p>A p-value below 0 or above 1 is impossible; it is listed apart and
+not also as imprecise. Often the statistic before it, or its minus sign,
+was copied into it (“t(134) = -2.32, p = -.13”, “Z = 3.091, P = 3.091”).
+A value above 1 is listed only after a test statistic in its clause:
+without one, a “P” above 1 was nearly always another quantity (a
+proportion, pH, a group’s mean, a model parameter). A number in
+scientific notation whose power of ten was lost when the PDF was read
+(“p = 2.4 x 10 -9” read as 2.4) is not listed. A “p” that is the
+subscript of another symbol (“r p = .64”, “²p = .02” for partial eta
+squared, “Δp = .33”), or a quantity with a unit, a logarithm or a ratio
+(“P = 2.9 µm”, “-log10 P = 7.5”, “Ca/P = 1.67”), is not read as a
+p-value at all (see <code>extract_p_values()</code>). Each p-value has
+its own row, also when the same one is written twice in a sentence.</p>
+<p>This module sometimes flags false positives when sentences discuss
+how p-value thresholds were set. It can also miss an imprecise p-value
+that is reported against a threshold (“decreased at the p &lt; .05
+significance threshold”).</p>
+<p>This module checks the p-values in the running text of the manuscript
+and in the cells of its tables: a p-value written out in a cell, and the
+values in a column whose heading names a p-value. Tables for which no
+caption was found are skipped. The notes below a table are read as well;
+the module tries to leave them out (see above).</p>
+<p>This module was developed by Lisa DeBruine and Daniel Lakens</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-stat-p-exact.html">metacheck
+manual</a>.</p>
+<div class="validation">
+<p>Validation: Validated on 226 Psychological Science papers with 5,019
+hand-coded p-values, 438 of them imprecise (scienceverse/validation,
+branch stat_p_exact). Version 0.4.4.3 reported 419 p-values as
+imprecise, 388 of them correctly (93%), and missed 50 (89% found). Of
+the misses, 13 are starred table notes (“*p &lt; .05”) that the module
+leaves out on purpose and 11 are p-values it did not find; of the wrong
+reports, 20 are p-values the ground truth does not contain (such as “ps
+&lt; .05”) and 6 use ≤ or ≥. These figures measure agreement with the
+hand-coding, which has known errors in both directions
+(scienceverse/validation#48).</p>
+</div>
+</div>
+</details>
+<details>
+<summary>
+How Non-Significant P Value Check works
+</summary>
+<div class="fold">
+<p>This module checks for imprecisely reported p values. If p &gt; .05
+is detected, it warns for misinterpretations.</p>
+<p>The nonsignificant p-value check searches for regular expressions
+that match a predefined pattern. The module identifies all p-values in a
+manuscript and selects those that are not reported to be smaller than or
+equal to 0.05. It returns all sentences containing non-significant
+p-values.</p>
+<p>In the future, the Metacheck team aims to incorporate a machine
+learning classifier to only return sentences likely to contain
+misinterpretations. If you want to help to improve the module, reach out
+to the Metacheck development team.</p>
+<p>A p-value in a table note (“† p &lt; .10, * p &lt; .05”) or a figure
+legend (“dashed lines indicate non-significant paths (p &gt; .05)”) is
+left out, as in stat_p_exact; the column <code>not_a_test</code> says
+why. A p-value next to words that state a threshold is kept, because
+such sentences often report a result against that level (“not
+significant at the conventional threshold (p = .054)”).</p>
+<p>This module checks the p-values in the running text of the manuscript
+and in the cells of its tables: a p-value written out in a cell, and the
+values in a column whose heading names a p-value. Tables for which no
+caption was found are skipped.</p>
+<p>This module was developed by Daniel Lakens</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-stat-p-nonsig.html">metacheck
+manual</a>.</p>
+<div class="validation">
+<p>Validation: Validated on three hand-coded sets of papers
+(scienceverse/validation: 249 Psychological Science, 250 Economics and
+250 MDPI papers). Of 1,783 non-significant p-values in the ground truth,
+version 0.4.4.3 found 1,719 (3.6% missed), and 94.8% of its 1,814
+detections were in the ground truth. Some differences come from the
+ground truth: it lacks p-values with a correction name (“p Bonf =
+.061”), and counts partial eta squared written with its subscript after
+it (“η 2 p = .05”), “p = .05”, and some table notes and figure legends
+(“† p &lt; .10, *p &lt; .05”), which this module leaves out, as
+non-significant p-values. These figures measure agreement with the
+hand-coding, which has known errors in both directions
+(scienceverse/validation#48).</p>
+</div>
+</div>
+</details>
+<details>
+<summary>
+How Effect Sizes in t-tests and F-tests works
+</summary>
+<div class="fold">
+<p>The Effect Size module checks if effect sizes are correctly reported
+in t-tests and F-tests.</p>
+<p>The Effect Size check searches for regular expressions that match
+typical ways in which effect sizes are reported. It subsequently checks
+different ways in which Cohen’s d, g, and ηp2 can be computed against
+the reported value, and the R² of a regression model against its F test.
+Omega squared (ω2, ωp2) is found but not checked, because it depends on
+the total sample size. R² (or “42% of the variance”) counts as the
+effect size of an F test only, not of a t test in the same sentence; an
+adjusted R² or a change in R² is not checked. Partial eta-squared is
+also read when it is written with a letter that looks like η (ƞ, Ƞ, ɳ)
+or as “np2” or “n2p”. If effects are missing, or might be incorrect, you
+the module provides a warning. The module was validated on APA reported
+statistical tests, and might miss effect sizes that were reported in
+other reporting styles. It was validated by the Metacheck team on papers
+published in Psychological Science.</p>
+<p>This module only checks statistical results reported in the running
+text of the manuscript. It cannot (yet) process statistics reported only
+in tables.</p>
+<p>This module was developed by Daniel Lakens and Lisa DeBruine</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-stat-effect-size.html">metacheck
+manual</a>.</p>
+<div class="validation">
+<p>Validation: In a sample of 161 papers with 1469 tests, this module
+correctly detected 1106 reported effect sizes (true positives) and
+correctly identified 295 cases where no effect size was present (true
+negatives). However, it missed 23 that were reported (false negatives),
+and incorrectly identified 45 effect sizes when none were reported
+(false positives). Among all instances detected by the module, 96% were
+true cases (positive predictive value). In a validation against 221
+reported Cohen’s d effect sizes, it correctly indicated coherence in 218
+cases (99%). In a validation against 485 partial eta-squared effect
+sizes, it correctly indicated coherence in 480 (99%)</p>
+</div>
+</div>
+</details>
+<details>
+<summary>
+How Repository Check works
+</summary>
+<div class="fold">
+<p>This module retrieves information from repositories.</p>
+<p>The Repository Check module lists files on the OSF, GitHub,
+ResearchBox, DSpace (PsychArchives and other legacy- and DSpace 7-based
+installations), Zenodo, Dataverse, Figshare, Dryad, ReShare,
+4TU.ResearchData, Mendeley Data, DataONE (Arctic Data Center, KNB, and
+other member nodes), and LDbase based on links in the manuscript.</p>
+<p>A link to a file-sharing service (Google Drive, Dropbox, OneDrive,
+Box, WeTransfer, MEGA, iCloud Drive, Baidu Netdisk, SURFdrive; see
+[file_share_links()]) gets a warning and makes the light yellow: such
+services are not repositories, as files can be changed or deleted at any
+time, get no DOI, and the link stops working when the account is closed.
+The report advises a stable repository such as Zenodo instead. Their
+files are not read, and <code>summary_table$file_share_n</code> counts
+the links. A link that stands only in the reference list is a source the
+paper cites and gets no warning, unless a sentence citing that reference
+says data or code are available there.</p>
+<p>The supplementary files a publisher hosts with the article, which a
+paper read from the publisher’s XML lists ([supplement_links()],
+[supplement_files()]), are listed in a section of their own, and counted
+in <code>summary_table$supplement_n</code>. A publisher’s page is not a
+repository: the files are not counted among the repositories’ files, get
+no advice about READMEs, zip files or file names, and do not change the
+traffic light. A supplementary file that is also in a repository the
+paper links to (the same name and size) is marked as a copy. The others
+that can be downloaded (a file with its own DOI, or Europe PMC’s zip of
+the supplementary files of an article in PubMed Central) are added to
+<code>table</code>, so that data_check and code_check read them; all are
+in <code>supplement_files</code>. Wiley and SAGE refuse automatic
+downloads: their files are listed with the page a reader can get them
+from.</p>
+<p>Deposits in archives for sequence and expression data (GEO, the INSDC
+archives BioProject, SRA, ENA and DDBJ, and ArrayExpress; see
+[seq_archive_links()]), mostly named by accession number, are read for
+whose deposit they are. The authors’ own are listed with what they hold
+([seq_archive_size()]) and are not downloaded or checked as data and
+code; <code>summary_table$archive_own_n</code> counts them.</p>
+<p>R packages on CRAN ([cran_links()], [cran_info()]) are the paper’s
+own when a paper author is a package author and the paper presents the
+package; the paper’s own are listed with their version and not checked
+(<code>summary_table$cran_own_n</code>). A Handle link
+(<code>hdl.handle.net/...</code>) that leads to a repository read here
+is checked as a link to that repository ([handle_links()]).</p>
+<p>Listing a repository’s files never requires an API key, but some
+hosts answer faster or more completely with one: OSF allows 100
+requests/hour unauthenticated versus 10,000/day with a token (see
+[osf_pat()]), and Dryad enforces a strict per-IP daily quota on repeated
+listing (see <code>cache</code> below). Dryad is a special case beyond
+rate limits: listing a Dryad dataset’s files works without a key, but
+actually downloading file CONTENTS from Dryad fails with HTTP 401 unless
+a key is set, even for a fully public dataset (see [dryad_pat()] or
+[dryad_auth()]). Since this module only lists files and never downloads
+their contents itself, that limitation applies to
+<code>data_check</code> and <code>code_check</code> (which do download
+content), not here – see their own documentation.</p>
+<p>When a linked OSF page is a registration, its
+<code>registered_from</code> project (the one it was registered from,
+which the manuscript itself may never link directly) is also checked: if
+that project is public its files are listed under its own URL, and if it
+is closed or otherwise inaccessible the report flags it explicitly,
+since some registrations only describe their content rather than
+mirroring it.</p>
+<p>Whose deposit is each link? The <code>ownership</code> table gives,
+for every repository linked in the text and (with
+<code>references = TRUE</code>) every deposit cited in the reference
+list, one of seven labels: <code>own_this</code> (made by the authors
+for this paper), <code>own_earlier_data</code> or
+<code>own_earlier_code</code> (the authors’ own, from earlier work),
+<code>others_data</code> or <code>others_code</code> (made by other
+people, reused here), <code>not_data</code> (a publication such as a
+preprint, not a deposit), or <code>preregistration</code> (an OSF page
+of the paper’s own that is its preregistration or protocol, see below),
+with <code>ownership_group</code> (“own”, “others”, “not_data”; a
+preregistration is “not_data”) and the reason. It is decided without a
+language model, from the sentence or reference that cites the link, the
+paper’s authors (names, ORCID iDs, affiliations), and what the deposit’s
+own record and files say (who made it, what it names, when, whether it
+is a software package; for an OSF project cited only in the reference
+list, its record alone). On a round of labelled links the rules had not
+been written from, the three groups were right for 98% of links in the
+main text (93 of 95) and 90% in reference lists (74 of 82); the labels
+were made by Claude agents from each link’s evidence, and disputed ones
+checked against the deposits. Telling this paper’s own deposit from the
+authors’ earlier one is less certain.</p>
+<p>Only the deposits that are this paper’s own are checked. A deposit
+linked in the text that holds other people’s work
+(<code>others_data</code>, <code>others_code</code>) or the authors’
+earlier work (<code>own_earlier_data</code>,
+<code>own_earlier_code</code>) is listed in the report, with the reason,
+but its files are left out of <code>table</code> and kept in
+<code>table_not_checked</code>: they count toward nothing here (files
+that do not belong in a repository, naming, READMEs, studies, the
+traffic light), and code_check, data_check and reproducibility_check,
+which read <code>table</code>, do not check them either.
+reproducibility_check still puts the files of theirs that the paper’s
+code names in the folder the code runs in, as a re-analysis needs the
+data it re-analyses. An OSF link of the paper’s own through which no
+data or code file was reached is a preregistration or protocol
+(<code>preregistration</code>), not a deposit, when it is a registration
+under a preregistration template, or when the sentence that links it
+calls it a preregistration, registration or protocol and names no data,
+code or materials; it is listed in the report and set aside in the same
+way, and prereg_check reads it. A registration through which data or
+code were reached stays a deposit, whatever its template, and so does an
+Open-Ended Registration, which is also used to keep a fixed copy of
+files, unless the sentence calls it a preregistration. When every linked
+deposit is set aside, the traffic light is “na”. A deposit that is the
+paper’s own is counted as such when its README, title or description
+names the paper (its title or DOI).</p>
+<p>If you want to extend the package to be able to download files from
+additional data repositories reach out to the Metacheck development
+team.</p>
+<p>This module was developed by Daniel Lakens and Lisa DeBruine</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-repo-check.html">metacheck
+manual</a>.</p>
+<div class="validation">
+<p>Validation: This module has not been validated. All checks in the
+repo_check module have unknown error rates. Carefully evaluate the
+output of this module. You can help improve this module by reporting an
+issue on GitHub.</p>
+</div>
+</div>
+</details>
+<details>
+<summary>
+How Code Check works
+</summary>
+<div class="fold">
+<p>This module retrieves information from repositories checked by
+repo_check about code files (R, Python, SAS, SPSS, Stata, Mplus,
+MATLAB).</p>
+<p>The Code Check module checks R (also R Markdown and Quarto), Python
+(also Jupyter notebooks), SAS, SPSS, Stata, Mplus, and MATLAB files,
+using regular expressions to check the code; JASP files are listed but
+not read. The language of a Quarto document or a notebook is read from
+the file itself (its engine or kernel), not from its extension. The
+regular expression search will detect the number of comments, the lines
+at which libraries/imports are loaded, attempts to detect absolute paths
+to files, <code>setwd()</code> and <code>install.packages()</code>
+calls, and lists files that are loaded, and checks if these files are in
+the repository; R code is also parsed. The module will return
+suggestions to improve the code if there are no comments, if
+libraries/imports are loaded in lines further than 4 lines apart, if
+files that are loaded are not in the repository, if absolute file paths,
+<code>setwd()</code> or <code>install.packages()</code> are found, and
+if R code cannot be parsed.</p>
+<p>The regular expressions can miss information in code files, or
+falsely detect parts of the code as a fixed file path. Libraries/imports
+might be loaded in one block, even if there are more than 3 intermittent
+lines. The module was tried out internally on papers published in
+Psychological Science, but has not been formally validated. There might
+be valid reasons why some loaded files can’t be shared, but the module
+can’t evaluate these reasons, and always gives a warning.</p>
+<p>The module also checks whether the repository pins the R/package
+versions the analysis actually depended on: an <code>renv.lock</code>
+file (parsed for the R version and every locked package + its
+version/source), a
+<code>sessionInfo()</code>/<code>sessioninfo::session_info()</code> text
+dump (matched by filename —
+<code>sessionInfo.txt</code>/<code>session_info.txt</code> and similar,
+or embedded in a README), or a
+<code>groundhog::groundhog.library()</code>/<code>checkpoint::checkpoint()</code>
+date-pin call in the code (a bare
+<code>library(groundhog)</code>/<code>library(checkpoint)</code> does
+not count — the pinning call itself must be present). When none of these
+is found, the report flags it as a reproducibility gap: package versions
+may drift between when the analysis was run and any later reproduction
+attempt.</p>
+<p>If you want to extend the package to perform additional checks on
+code files, or make the checks work on other types of code files, reach
+out to the Metacheck development team.</p>
+<p>Checking code requires downloading its file contents. For a paper
+whose repository is on Dryad, this never succeeds unless a Dryad API key
+is set: Dryad requires one to download file bytes, even from a fully
+public dataset (listing the repository’s files does not need one).
+Without a key, every Dryad-hosted code file is listed but unchecked, and
+a warning naming Dryad and
+<code>?dryad_pat</code>/<code>?dryad_auth</code> is included among the
+download failures recorded in the manifest.</p>
+<p>This module was developed by Daniel Lakens and Raphael Merz</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-code-check.html">metacheck
+manual</a>.</p>
+<div class="validation">
+<p>Validation: This module has not been validated. All checks in the
+code_check module have unknown error rates. Carefully evaluate the
+output of this module. You can help improve this module by reporting an
+issue on GitHub.</p>
+</div>
+</div>
+</details>
+<details>
+<summary>
+How Data Check works
+</summary>
+<div class="fold">
+<p>This module classifies the files in a repository into semantic types
+(data, codebook, code, software, output, supplemental, readme, asset,
+other) and, for tabular data files, extracts each column’s type and
+summary statistics.</p>
+<p>The Data Check module consumes the file list produced by
+<code>repo_check</code> (or any files added via
+<code>local_path</code>). Each file is classified with rule-based
+heuristics layered over metacheck’s <code>file_category()</code> and
+<code>file_types</code>: file names matching README / codebook patterns
+win first, then an extension crosswalk, then format-locked extension
+overrides. For every file classified as tabular <code>data</code> that
+is available locally, the module reads the file head, describes each
+column with <code>data_col_facets()</code> and computes summary
+statistics for numeric columns. Every sheet of a spreadsheet that holds
+a table is read: a file with several such sheets has its columns under
+<code>source_file = &quot;file.xlsx [sheet]&quot;</code>, and the
+<code>sheet</code> column names the sheet of any spreadsheet with
+several sheets; a sheet of notes or a codebook is treated as
+documentation when the file has another table. Following DDI, a column
+is described by orthogonal facets rather than a single type:
+<code>representation</code> (numeric/text/datetime/code — how it is
+stored), <code>measurement_level</code> (nominal/ordinal/interval/ratio,
+“continuous” for interval or ratio, “empty”, “constant” and “unknown”),
+<code>concept</code> (what it measures:
+reaction_time/age/gender/likert/id/…), <code>role</code>
+(identifier/measure/condition/timestamp), <code>unit</code>, and a
+<code>quality</code> state (ok/empty/constant). Concepts are detected by
+name+value rules (the demographic concepts via
+<code>data_check_demographic()</code>); when <code>llm_use(TRUE)</code>
+the model fills concepts and measurement levels the rules left blank.
+Qualtrics survey exports are recognised
+(<code>data_check_is_qualtrics()</code>): their extra header rows are
+stripped so columns type correctly, and the reserved response-metadata
+columns (StartDate, Duration, Finished, …) are tagged.</p>
+<p>The module’s language model steps (file types, column concepts and
+measurement levels, study groups) are blocked for now, whatever
+<code>llm_use()</code> or the <code>llm</code> argument says: they do
+not add enough to run them currently (#893), so everything described
+below as done with <code>llm_use(TRUE)</code> is done by the rules
+alone.</p>
+<p>The module defaults to <strong>rules-only</strong> when
+<code>llm_use(FALSE)</code>: columns the rules cannot resolve (ambiguous
+3–20-unique integers, ambiguous character columns) fall back to
+<code>continuous</code> / <code>text</code> respectively. When
+<code>llm_use(TRUE)</code>, ambiguous columns and unresolved file types
+(<code>other</code>) are sent to <code>llm()</code> for optional
+refinement, and every file is assigned a study group (<code>ex1</code>,
+<code>pilot2</code>, <code>shared</code>, …) so that multi-study
+repositories can be recognised (used by <code>psychds_check</code>).
+Without an LLM the study <code>group</code> is left <code>NA</code>
+(unknown).</p>
+<p>Column extraction requires files to be readable from disk. Files
+fetched by <code>repo_check</code> from OSF/GitHub/etc. without a local
+copy (<code>file_location</code> is <code>NA</code>) are classified but
+not column-extracted; pass <code>local_path</code> to point at a
+downloaded copy of the repository.</p>
+<p>For a paper whose repository is on Dryad, this means column
+extraction never happens unless a Dryad API key is set: Dryad requires
+one to download file bytes, even from a fully public dataset (dataset
+listing and metadata do not need one). Without a key, every Dryad file
+stays classified but un-downloaded, column_n is 0, and a warning naming
+Dryad and <code>?dryad_pat</code>/<code>?dryad_auth</code> is included
+among the download failures. A one-time session message is also shown
+(see repo_check) the first time a Dryad dataset is encountered with no
+key set.</p>
+<p>Every downloaded text file the authors wrote (code, settings, survey
+definitions such as Qualtrics <code>.qsf</code> files, documentation,
+outputs) is searched for keys: API keys, access tokens and private keys,
+which let anyone who downloads the file use a paid service at the
+authors’ cost. Of a tabular data file only the column names and first 3
+rows of the table as read are searched: its values come from
+participants, but a key the authors set for a whole survey (as embedded
+data in a Qualtrics survey flow) is exported in every response. The
+search uses the rules of the secret scanner betterleaks (<a href="https://github.com/betterleaks/betterleaks" class="uri">https://github.com/betterleaks/betterleaks</a>, MIT licence)
+of high and medium confidence. A key found turns the traffic light red;
+the report and the <code>keys</code> table give its file, line and type,
+and only its beginning. Other files over 25 MB and binary files are not
+searched. A key is never tested with its provider. Every module’s result
+has any whole key replaced by “<span class="math display"><em>k</em><em>e</em><em>y</em><em>r</em><em>e</em><em>m</em><em>o</em><em>v</em><em>e</em><em>d</em></span>”
+(see <code>module_run()</code>).</p>
+<p>This module was developed by Daniel Lakens and Levi Baruch</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-data-check.html">metacheck
+manual</a>.</p>
+<div class="validation">
+<p>Validation: This module has not been validated. All checks in the
+data_check module have unknown error rates. Carefully evaluate the
+output of this module. You can help improve this module by reporting an
+issue on GitHub.</p>
+</div>
+</div>
+</details>
+<details>
+<summary>
+How Codebook Check works
+</summary>
+<div class="fold">
+<p>This module checks whether the data columns in a repository are
+documented in a codebook or README. It locates codebook/readme files,
+extracts the variable definitions they contain, matches those
+definitions against the data columns extracted by
+<code>data_check</code>, and reports documentation coverage: how many
+data columns are documented, and which documented variables are never
+used.</p>
+<p>The Codebook Check module consumes the columns and file
+classification produced by <code>data_check</code> (and, transitively,
+<code>repo_check</code>). Files classified as <code>codebook</code> or
+<code>readme</code> are parsed with <code>parse_codebook()</code>, which
+reads structured tables (CSV/TSV/Excel with a variable-name column and a
+label column), embedded labels in haven files (SPSS/Stata/SAS), and
+plain text from rich-text formats (docx/pdf/rtf/odt). Embedded haven
+labels from data files are also harvested directly.</p>
+<p>Each data column is then matched against the parsed variable
+definitions with <code>match_column_labels()</code>, using
+normalised-name matching with experiment-group scoping, haven-label
+priority, and rule-based label-equivalence merging.</p>
+<p>Beyond the variable label, the module harvests the DDI-style
+per-variable properties a source supplies: the <strong>value labels /
+code list</strong> (the 1=“Strongly disagree”…5=“Strongly agree” mapping
+— from SPSS/Stata value labels and from a codebook “values”/“coding”
+column), the <strong>missing-value scheme</strong> (which codes denote
+missingness, from haven declared missings and labels that read as
+“refused”/“n/a”), and <strong>question text</strong> and columns when
+present. These are carried onto the matched data columns and exported
+into the Psych-DS <code>variableMeasured</code> (as a schema.org code
+list plus namespaced <code>metacheck:</code> fields).</p>
+<p>The module defaults to <strong>rules-only</strong> when
+<code>llm_use(FALSE)</code>. When <code>llm_use(TRUE)</code>, three
+optional LLM tiers run: parsing unstructured codebook text that the
+rules could not handle, fuzzy-matching still-unlabelled columns to
+still-unmatched codebook variables, and merging conflicting label
+definitions into a single canonical label.</p>
+<p>The language model steps that FIND scales (the instruments the paper
+names, matching groups of columns to them, and scales the model makes up
+from the columns) are blocked for now, whatever <code>llm_use()</code>
+or the <code>llm</code> argument says: measured on 2026-12-13, the model
+found scales no better than the rules. Naming the scales the rules found
+still uses the model, with <code>llm_use(TRUE)</code>,
+<code>llm = TRUE</code> or <code>llm_scale_names = TRUE</code>.</p>
+<p><strong>Finding and naming scales: what works.</strong> What authors
+can do so that the scales in their data are found and named
+(<code>extract_scales = TRUE</code>), with how often each worked on
+1,361 scales labelled by hand in 303 shared data files (measured
+2026-12-13 with <code>scale_method = &quot;rule&quot;</code> and no LLM; the
+selection rule’s weights were fitted on these files, so the rates are
+somewhat optimistic; scienceverse-database,
+work/scale_eval/35_best_practices.R):</p>
+<ul>
+<li>Name the item columns of a scale with one shared start and the item
+number (<code>DASS_1</code> to <code>DASS_21</code>, <code>pi1</code> to
+<code>pi7</code>). Such scales were found 84% of the time, other scales
+43%.</li>
+<li>Give the wording of each item: as variable labels in the data file
+(SPSS .sav, Stata .dta, jamovi .omv, JASP .jasp), in a codebook, or in
+the Qualtrics .qsf file. With numbered columns, 94% of the scales were
+found, against 78% without the wording.</li>
+<li>Define the instrument in the paper with its abbreviation (“the
+Depression Anxiety Stress Scales (DASS-21)”), and begin the item columns
+with that same abbreviation. Only then does metacheck name a scale
+without an LLM: 81% of such scales with numbered columns were found and
+named correctly, 25% of those without numbered columns (16 scales), and
+1% or less of the scales the paper gives no abbreviation for. With the
+item wording as well, 10 of 10 scales (in 4 data files) were found and
+named, too few to promise it.</li>
+<li>A subscale’s columns can add its name after the abbreviation
+(<code>DASS_Stress_1</code>): an English word there is added to the
+scale’s name (“Depression Anxiety Stress Scales: Stress”). Not measured
+yet.</li>
+<li>Without the paper’s abbreviation, a scale is named, with low
+confidence, by the English words its column names begin with
+(<code>National_Identification_1</code>: “National Identification”); 9%
+of all scales were found and named correctly that way.</li>
+</ul>
+<p>This module was developed by Daniel Lakens</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-codebook-check.html">metacheck
+manual</a>.</p>
+<div class="validation">
+<p>Validation: This module has not been validated. All checks in the
+codebook_check module have unknown error rates. Carefully evaluate the
+output of this module. You can help improve this module by reporting an
+issue on GitHub.</p>
+</div>
+</div>
+</details>
+<details>
+<summary>
+How Scale Check works
+</summary>
+<div class="fold">
+<p>This module reports the scales in the shared data: the sets of
+columns that are the items of one questionnaire. It lists the scales it
+recognised, and the columns that could be a scale but that it could not
+recognise as one, with what the authors can do so that they are
+recognised. When the data files hold columns but no scale and no
+experimental task was found, it gives general advice on how to make
+scales and tasks findable. It says nothing when there are no data
+files.</p>
+<p>The scales are found by <code>codebook_check</code> (its
+<code>extract_scales = TRUE</code>), from the columns and files of
+<code>data_check</code>: the names of the columns, their answers, the
+labels of a codebook, the authors’ scripts and stored scores propose
+sets of columns, and a selection rule keeps the likely scales (see
+<code>codebook_check</code> for what makes a scale easy to find and
+name). When <code>codebook_check</code> ran with
+<code>extract_scales = TRUE</code> before this module in the same run
+(<code>report()</code>, <code>report_module_run()</code>), its results
+are used and nothing is read again; give it
+<code>scale_report = FALSE</code> there, so that the scales are reported
+once, by this module. Otherwise this module runs
+<code>codebook_check</code> itself, which reads the data again.</p>
+<p>The result is “na” when no set of columns could be a scale (“info”,
+with the general advice, when the data files hold columns and
+<code>codebook_check</code> also saw no file with the columns of an
+experimental task), green when every scale found was matched with high
+confidence to a named instrument and no file has rating columns left
+over, and yellow when something could be a scale but was not recognised
+as one: a set of columns without a name or with a name of medium or low
+confidence, a set named after what the paper says it measures and not
+after an instrument (scale_source “topic”), a score without its items,
+or a file with five or more rating columns that are in no scale.</p>
+<p>Returns the scales as <code>scales_osd</code> (OpenScales records,
+OSD 1.1.0), which [repo_file_metadata()] writes into the RO-Crate,
+<code>table</code> (one row per scale), <code>scale_unassigned</code>
+(per data file, the rating columns in no scale) and
+<code>scale_groups_dropped</code> (sets of columns proposed and
+rejected).</p>
+<p>Under the scales, the module reports the experimental tasks that
+<code>codebook_check</code> found in the trial-level data files (its
+<code>extract_tasks</code>): the name of each task and where it comes
+from, its files, its response-time and accuracy columns and its phases,
+and feedback on the names of the files: files that do not say which task
+they hold, files of one folder that only their names keep apart
+(possibly one task), files with the same trials as another (raw and
+processed versions), and files in which only a column tells tasks or
+experiments apart. The first two make the result yellow. No numbers of
+participants or trials are given, as a report does not download every
+file of a task. The tasks are returned as <code>tasks</code> (one row
+per task) and <code>task_feedback</code> (one row per finding).</p>
+<p>This module was developed by Daniel Lakens</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-scale-check.html">metacheck
+manual</a>.</p>
+<div class="validation">
+<p>Validation: This module has not been validated. All checks in the
+scale_check module have unknown error rates. Carefully evaluate the
+output of this module.</p>
+</div>
+</div>
+</details>
+<details>
+<summary>
+How Reproducibility Check works
+</summary>
+<div class="fold">
+<p>This module assesses whether a paper’s R and Python code can be run
+on its data. It works in two phases. The <strong>static</strong> phase
+(always run) collects the package dependencies the code declares,
+rewrites the data-file paths that do not work in the repository as the
+authors organised it, works out the order the scripts must run in, and
+diagnoses why any referenced input file is unavailable — reporting what
+a reproduction attempt would involve and where it is likely to break.
+The <strong>execution</strong> phase (opt-in,
+<code>execute = TRUE</code>) then actually runs the code: it copies the
+repository into a throwaway directory, optionally installs the declared
+dependencies into a throwaway library, runs each script in order in an
+isolated subprocess with a per-script timeout, and captures the outcome
+and full output of each run.</p>
+<p>By default (<code>execute = FALSE</code>) the module does <strong>not
+run any code</strong> — it performs only static analysis: reading
+dependencies with the same extractors as <code>code_check</code>,
+finding the files the code references in the repository, and building a
+run-order dependency graph. It reports what <em>would</em> be installed
+and run rather than doing it.</p>
+<p>When <code>execute = TRUE</code>, the module additionally
+<strong>runs the downloaded code on your machine</strong> — a
+deliberate, opt-in action gated behind that argument (<code>callr</code>
+is required for R code). Each script runs in an isolated subprocess so a
+crash cannot take down the R session; note this isolates crashes,
+<strong>not</strong> the filesystem or network. Installs (when
+<code>install_missing = TRUE</code>) and the throwaway run library never
+touch your main R library. Each script’s outcome is one of
+<code>ran_ok</code>, <code>errored</code>, <code>timed_out</code>,
+<code>dependency_unavailable</code>, <code>not_parsed</code>,
+<code>run_by_source</code> (an R script another script runs with
+<code>source()</code>, which is run only inside that script, since on
+its own it lacks the packages and objects the sourcing script sets up
+first), <code>run_by_import</code> (a Python file other files import, a
+module rather than a script, unless it has an
+<code>if __name__ == &quot;__main__&quot;:</code> block), <code>jags_model</code>
+(a JAGS or BUGS model saved with an R extension, which another script
+reads) or <code>not_r_content</code> (a file that is not R at all, such
+as a JSON or HTML dump); these last two are not run and are not
+failures. <code>python2</code> marks Python 2 code that was not run.
+With <code>sandbox = &quot;docker&quot;</code> such code runs with Python 2.7
+(option <code>metacheck.docker_image_py2</code>; FALSE turns this off),
+which <code>modifications</code> records; it is never converted, since
+that can change results. <code>defines_functions</code> is a file that
+only defines functions, which is used, not run
+(<code>table$used_by</code> names the scripts that use it), and
+<code>not_analysis</code> is a file of software rather than of the
+analysis: a package’s code, tests, documentation or
+<code>setup.py</code>, a copy of a tool, a web application, a script a
+program wrote (<code>table$not_analysis_why</code> says which); neither
+is run or counted as a script. <code>docker_failed</code> means the
+container never started, which says nothing about the script, so it
+keeps the light from being green but does not make it red.
+<code>needs_a_person</code> is a script that stopped because it asks a
+person to choose a file or answer a question, or that starts an app, and
+<code>needs_internet</code> one that stopped because the network is off
+in a Docker run, or, with <code>internet = TRUE</code>, could not reach
+what it asked for; <code>download_too_large</code> is a script stopped
+for downloading more than the limits allow (see <code>internet</code>),
+and <code>out_of_memory</code> one that, or a program it started (such
+as a compiler), ran out of the memory each script may use. All four are
+treated the same way. <code>not_downloaded</code> is a script that
+stopped on a file the repository lists but that was not downloaded, such
+as one over <code>max_file_size</code>: it could not be tried, so it is
+not counted as a script that did not reproduce
+(<code>summary_table$repro_not_downloaded_n</code> counts them apart).
+<code>not_read</code> is a file metacheck could not read, so it was not
+run; the light is then not green, as the file may read and run on
+another computer, and <code>table$error_message</code> says why, naming
+a package that is installed but cannot be loaded on the computer that
+ran the check. <code>empty</code> is a file with nothing in it, which is
+not run or counted as a script. For a script that did not run through,
+<code>table$error_message</code> is its error, short (at most 300
+characters): the error line of its output, which names a package that is
+not there, with the address it asked for when it needed the internet, or
+the time limit it reached; <code>table$reason</code> sorts it into a
+kind. A timeout means “still running at the cutoff”, not a failure, so
+raise <code>timeout</code> for legitimately long-running (e.g. Bayesian)
+scripts. <code>dependency_unavailable</code> means the script’s own
+package could not be installed from live CRAN, the CRAN Archive, or a
+named GitHub/URL source — an infrastructure limitation, not a defect in
+the paper’s code. The full stdout/stderr of every run is kept in the
+result’s <code>run_results</code> (the report shows it in per-script
+dropdowns, capped for readability).</p>
+<p>Provenance, kept so that a TRACE Research Object (TRO) declaration of
+the run can be written later from a stored result (metacheck #404; the
+helpers are in R/provenance.R). Only when code was run
+(<code>execute = TRUE</code>): * <code>run_results$started_at</code>,
+<code>run_results$ended_at</code>: when each run of a script started and
+ended (ISO 8601, UTC, milliseconds); NA for a script that was not
+started. A script run again in a later pass has the times of its last
+run. A TRO uses them for each trov:TransparentResearchPerformance. *
+<code>run_results$exit_status</code>: the exit status of the process
+that ran the script (0 = ended normally); NA when the process did not
+report one (a time limit, or Docker failing to start the container). *
+<code>artifacts</code>: one row per file, with <code>stage</code>
+(<code>deposit</code>: as downloaded from the repository, hashed from
+the downloaded file; <code>before_run</code>: the run folder just before
+the first script ran, after metacheck’s own changes, such as rewritten
+paths and unpacked archives; <code>after_run</code>: only the files the
+scripts made (<code>status</code> <code>new</code>), changed
+(<code>changed</code>) or removed (<code>removed</code>), as an
+unchanged file is the one listed before the run), <code>path</code>
+(relative to the run folder, as valid UTF-8, a byte of another encoding
+written as <code>&lt;xx&gt;</code>), <code>size</code> (bytes),
+<code>sha256</code>, <code>mime_type</code> (by extension, NA when
+unknown), <code>source</code> (the file’s address in the repository, for
+<code>deposit</code>). The package libraries metacheck installs in the
+run folder are left out, as are metacheck’s own files there (a script’s
+runner, and the statistical output it writes in
+<code>statistical_output/</code>). Files metacheck itself copied or made
+between passes (see <code>modifications</code>,
+<code>output_copied</code>, <code>file_placed</code>) show in
+<code>after_run</code> too. A TRO uses the rows as
+trov:ResearchArtifacts and each stage as a trov:ArtifactArrangement. *
+<code>modifications$sha256_before</code>,
+<code>modifications$sha256_after</code>: the hash of the changed script
+as downloaded and as it ran; NA when the script is not at the same path
+in both (a script made from an R Markdown file). *
+<code>environment</code>: the system that ran the code
+(trov:TransparentResearchSystem in a TRO):
+<code>metacheck_version</code>, <code>started_at</code>,
+<code>ended_at</code>, <code>host</code> (R version, platform, operating
+system), <code>sandbox</code>, <code>network_isolated</code> (TRUE only
+when every Docker run had <code>--network none</code>; the process
+sandbox does not stop the network), <code>internet</code>,
+<code>timeout_per_script</code>, <code>total_timeout</code>,
+<code>python_local</code> (the Python run outside Docker and its
+version), and <code>docker</code>: <code>runs</code> (for each kind of
+run, <code>r_run</code>, <code>r_install</code>,
+<code>python_run</code>, <code>python_install</code>, the image and the
+<code>docker run</code> arguments, such as <code>--network none</code>,
+<code>--read-only</code>, <code>--cap-drop ALL</code>,
+<code>no-new-privileges</code>, the process limit and the memory and
+processor limits) and <code>images</code> (for each image, its ID and
+digests from <code>docker image inspect</code>, its creation time and
+the R and Python versions its environment declares).</p>
+<p><code>run_results$checked</code> says what the run of each script
+shows about the code, in five groups, so that a script that does not
+reproduce is kept apart from one the check could not test:
+<code>ran</code> (it ran to the end); <code>code_error</code> (it did
+not reproduce: it stopped with an error of the code or the deposit,
+could not be read, or needs a file the deposit does not hold);
+<code>dependency</code> (a package or program was not available: a
+package that could not be installed or was not loaded, a program outside
+R and Python, a system library, or R crashing in a package’s compiled
+code); <code>time</code> (it did not finish within the time limit for
+one script, or was not started because the time for all scripts had run
+out); and <code>not_checkable</code> (it could not be checked
+automatically: it needs a person, the internet, a key or another setting
+of the authors’ computer, one platform such as Google Colab, Windows or
+OpenSAFELY, more memory than the run allows, a file that was not
+downloaded, a screen, or a program that runs it, or it is a file of a
+package of the code that Python runs only as a module of that package).
+It is NA for files run inside another script, files that are not an
+analysis, files not read, and a Docker failure.
+<code>summary_table</code> counts each group (<code>repro_ran_n</code>,
+<code>repro_code_error_n</code>, <code>repro_dependency_n</code>,
+<code>repro_time_n</code>, <code>repro_not_checkable_n</code>), and the
+report’s first sentence gives them. The traffic light reflects the
+static readiness signals by default; a script in <code>code_error</code>
+that stopped with an error makes it red, as a script that crashes on its
+own analysis is a genuine reproduction failure, and a script in one of
+the other three groups keeps it from being green. Calls that need a
+screen, which the run does not have (<code>dev.print()</code>,
+<code>dev.copy2pdf()</code>, <code>dev.copy2eps()</code>,
+<code>savePlot()</code>, <code>windows()</code>,
+<code>win.graph()</code>, <code>x11()</code>, <code>quartz()</code>,
+<code>View()</code>), are replaced before the run by calls that need
+none, which <code>modifications</code> records as
+<code>screen_call_replaced</code>. A script that fails with
+<code>could not find function</code> is run once more with the
+<code>library()</code> calls the project’s other scripts make added at
+its top (or the one package that exports the function, or magrittr for
+<code>%&gt;%</code>), and a script that then runs is reported as
+reproducible only after that repair.</p>
+<p>Dependencies are reported name-only, with the source (CRAN, GitHub,
+or a base package already shipped with R) — static analysis of the code
+cannot know which <em>version</em> was used, and running against current
+package versions is itself informative: a break argues the authors
+should have pinned versions. When the repository does record versions, a
+run with <code>recorded_versions = TRUE</code> installs the packages the
+scripts load at those versions, but it does not change the R version,
+which remains a limitation of the check.</p>
+<p>Run order is derived from read-after-write data dependencies (a
+script writing a file another reads must run first),
+<code>source()</code> edges, and numeric filename prefixes as a weak
+tie-breaker. Ambiguous orderings, dependency cycles, and inputs a script
+reads but that no earlier script produces (and that are not in the
+repository) are surfaced as warnings, since these are the situations
+most likely to make an otherwise-correct reproduction fail.</p>
+<p>Python code (<code>.py</code> files, and notebooks and Quarto
+documents whose code is Python, from which the code is extracted first)
+goes through the same two phases, reported in its own “Python code”
+section. Each file is checked for syntax errors with Python’s own parser
+when a Python interpreter (<code>python</code>, or else
+<code>python3</code>) is available; dependencies are read from the
+<code>import</code> statements, with versions from a
+<code>requirements.txt</code> or <code>pyproject.toml</code> when there
+is one, and installed with <code>pip</code>; each script runs as its own
+<code>python</code> process (<code>processx</code> is required), so
+unlike R scripts, a name one script defines is not available to another.
+When no Python interpreter is available, the Python files are reported
+as not run and the R results are still returned. Statistics the Python
+scripts print are compared with the paper together with the R output and
+any self-reproducible output (JASP/jamovi, SPSS-Viewer, notebook
+outputs).</p>
+<p>This module was developed by Daniel Lakens</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-reproducibility-check.html">metacheck
+manual</a>.</p>
+</div>
+</details>
+<details>
+<summary>
+How PubPeer Comments works
+</summary>
+<div class="fold">
+<p>This module checks references and warns for citations that have
+comments on pubpeer (excluding Statcheck comments).</p>
+<p>The PubPeer module uses the PubPeer API to check for each reference
+that has a DOI whether there are comments on the post-publication peer
+review platform. If comments are found, a link to the comments is
+provided. Comments by ‘Statcheck’ on PubPeer are ignored, see <a href="https://retractionwatch.com/2016/09/02/heres-why-more-than-50000-psychology-studies-are-about-to-have-pubpeer-entries/" class="uri">https://retractionwatch.com/2016/09/02/heres-why-more-than-50000-psychology-studies-are-about-to-have-pubpeer-entries/</a>.</p>
+<p>The module requires that the reference has a DOI: the DOI in the
+paper’s reference list, or one looked up with
+<code>add_bib_match()</code> before the module runs (see
+<code>ref_table()</code>). References without a DOI are not checked.</p>
+<p>For more information, see <a href="https://www.pubpeer.com/static/about">PubPeer</a>.</p>
+<p>This module was developed by Daniel Lakens and Lisa DeBruine</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-ref-pubpeer.html">metacheck
+manual</a>.</p>
+</div>
+</details>
+<details>
+<summary>
+How RetractionWatch works
+</summary>
+<div class="fold">
+<p>This module checks references and warns for citations in the
+RetractionWatch Database.</p>
+<p>The RetractionWatch Check module compares the reference list against
+studies in the RetractionWatch database based on the DOI. If a study in
+the database is found, a reminder is provided that the study was
+retracted, has an expression of concern, or a correction.</p>
+<p>The module requires that the reference has a DOI: the DOI in the
+paper’s reference list, or one looked up with
+<code>add_bib_match()</code> before the module runs (see
+<code>ref_table()</code>). References without a DOI are not checked.</p>
+<p>It is possible the authors are already aware that a study was
+retracted, but the module can’t evaluate this.</p>
+<p>The table gives the date of each notice
+(<code>retraction_date</code>, in the order of the notices in
+<code>retractionwatch</code>). For a paper with a publication date
+(<code>published_date</code> in <code>info</code>),
+<code>notice_after_paper</code> says whether every notice of a reference
+is dated after it: the authors could not have known of such a notice
+when they wrote the paper.</p>
+<p>The database can be manually updated with the rw_update function. For
+more information, see <a href="https://gitlab.com/crossref/retraction-watch-data" class="uri">https://gitlab.com/crossref/retraction-watch-data</a>.</p>
+<p>This module was developed by Daniel Lakens and Lisa DeBruine</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-ref-retraction.html">metacheck
+manual</a>.</p>
+</div>
+</details>
+<details>
+<summary>
+How Replication Check works
+</summary>
+<div class="fold">
+<p>This module checks references and warns for citations of original
+studies for which replication or reproduction studies exist in the FLoRA
+database.</p>
+<p>The Replication Check module compares the reference list against
+original studies in the FLoRA (FORRT Library of Reproduction and
+Replication Attempts) database based on the DOI. If a study in the
+database is found, a reminder is provided that a replication or
+reproduction of the original study exists, and should be cited.</p>
+<p>No reminder is given when the paper already cites that replication or
+reproduction, or is that replication. A reference matches when it has
+the replication’s DOI or another DOI FLoRA gives for it (a preprint, the
+individual report of a study in a project paper, or that project paper),
+or when its text contains both the replication’s title (of at least 20
+characters, compared as words in lower case) and the surname of its
+first author. The title and surname also find a replication cited
+without a DOI or as another version, and keep apart replications with
+the same title by different authors. The paper itself counts as the
+replication when it has the replication’s DOI or its title.</p>
+<p>No reminder is given either for a replication or reproduction
+published more than a year after the paper, which the authors could not
+have cited: the year in brackets in FLoRA’s reference is compared with
+the year of the paper’s publication date (<code>published_date</code> in
+<code>info</code>). A paper without a publication date, such as a
+manuscript, gets every reminder.</p>
+<p>Original studies are found only by DOI: the DOI in the paper’s
+reference list, or one looked up with <code>add_bib_match()</code>
+before the module runs (see <code>ref_table()</code>). A cited original
+without a DOI is not checked.</p>
+<p>It is possible the original study was cited for other reasons than
+the empirical claim tested, or that the replication/reproduction in the
+FLoRA database is for only one of the studies in the paper, and not the
+study the authors discuss.</p>
+<p>metacheck looks for a newer FLoRA once a day (see
+<code>FLoRA()</code>), and <code>FLoRA_update()</code> looks at once.
+For more information, see <a href="https://forrt.org/replication-hub/flora/" class="uri">https://forrt.org/replication-hub/flora/</a>.</p>
+<p>This module was developed by Daniel Lakens, Lisa DeBruine and Lukas
+Wallrich</p>
+<p>Read more in the <a href="https://www.scienceverse.org/metacheck_book/chapters/mod-ref-replication.html">metacheck
+manual</a>.</p>
+</div>
+</details>
+<details id="full-text">
+<summary>
+Full text
+</summary>
+<div class="fold">
+<h3>Abstract</h3>
+<p>Cardiovascular deterioration is a longitudinal process, yet many predictive models summarize a patient with a single encounter. We study binary prediction of worsening cardiac progression from chronologically ordered intensive-care unit (ICU) stays in MIMIC-IV and ask whether gradient boosting on engineered temporal descriptors predicts progression more effectively than sequence models (BiLSTM with attention, BiGRU, Transformer) under rigorous evaluation. In the original experiments on MIMIC-IV 2.1, each sample is a six-stay window with 59 features per stay; worsening is a Cardiac Severity Index (CSI) increase above 10% at the next ICU stay, with in-hospital mortality substituted when no next stay exists. On 5,289 held-out windows (16.9% positive), a calibrated soft-voting ensemble of HistGradientBoosting, LightGBM, and XGBoost reached ROC-AUC 0.9462 and F1 0.7334. Sequence models with the same calibration and validation-threshold policy reached ROC-AUC 0.868-0.886 and F1 0.588-0.605. A code-level audit, informed by a companion leakage study, shows that this protocol cannot answer the question. The mortality substitution labels every window ending at a patient&#x27;s final stay, so CSI labels arise only for patients with at least seven ICU stays. Features summarize entire stays and admissions, windows were split at the sample level, and the reported ensemble was chosen on the test set. Those results are therefore internal and likely optimistic. We then evaluated a patient-disjoint, prediction-time-bounded protocol on MIMIC-IV 3.1, fixed in a version-controlled analysis plan before any model was trained. Its primary endpoint is CSI change between consecutive ICU stays, analyzed on the 12,882 transitions in which troponin T and NT-proBNP had the same measurement status in both stays (49.6% worsening). In the pre-specified comparison of the gradient-boosting and sequence models selected on validation (Soft vote and BiLSTM-attention), temporal feature gradient boosting outperformed the sequence models in both AUROC and AUPRC (paired test-set differences 0.042 (0.027-0.058) in AUROC and 0.048 (0.030-0.068) in AUPRC). A gradient-boosting model given only the final stay performed about as well as the full model, so the advantage did not depend on the temporal descriptors. The study is retrospective and not intended for clinical use. NOTE: This preprint reports new research that has not been certified by peer review and should not be used to guide clinical practice.</p>
+<p>Classical cardiovascular risk tools emphasize longhorizon population risk using sparse baseline covariates. More recent EHR studies model recurrent heartfailure trajectories and comorbidity-conditioned progression with recurrent networks (Lu et al., 2021). ECGcentric deep models such as SCN-Deep BiLSTM capture spatial-temporal waveform patterns for heartdisease prediction (Pandey et al., 2025), while deep classifiers with SHAP explanations have been applied to heart-attack risk on comparatively static tabular inputs (Dritsas &amp; Trigka, 2024). Those settings differ from short, high-resolution ICU stay sequences with a physiology-derived severity change label.</p>
+<h3>1 Introduction</h3>
+<p>Cardiovascular diseases remain a leading cause of global mortality and disability (Roth et al., 2020). 1 In critical care, deterioration is rarely instantaneous: vital signs, cardiac biomarkers, and metabolic laboratories evolve across successive intensive-care unit (ICU) encounters. Models that encode only a single snapshot can miss the direction, speed, and instability of that evolution. Longitudinal electronic health records (EHRs) therefore motivate progression-oriented prediction rather than static disease classification (Choi et al., 2016b; Harutyunyan et al., 2019; Rajkomar et al., 2018).</p>
+<p>Prior clinical machine-learning work has achieved strong results for mortality, decompensation, phenotype labeling, and next-visit code prediction using recurrent and attention-based architectures (Harutyunyan et al., 2019; Choi et al., 2016b; a; Lipton et al., 2016). Parallel work shows that gradient-boosted trees remain competitive for structured clinical features (Chen &amp; Guestrin, 2016; Ke et al., 2017; Grinsztajn et al., 2022). What remains less clear for short ICU trajectories is whether end-to-end sequence models automatically learn the clinically relevant temporal structure, or whether making change, variability, and acceleration explicit yields a better precision-recall tradeoff under class imbalance. This paper addresses the following research question: Can temporal feature engineering combined with gradient-boosting models predict longitudinal cardiac progression from ICU records more effectively than sequence-based deep-learning models, under a scientifically rigorous evaluation protocol?</p>
+<p>Answering it requires more than a favorable test-set number. Retrospective EHR prediction is vulnerable to data leakage-information that would not be available at the moment of prediction, or that comes from the evaluation data, entering model development (Kaufman et al., 2012; Kapoor &amp; Narayanan, 2023). Longitudinal multi-stay data are especially exposed, because several samples from the same patient can fall into both training and test sets (Rosenblatt et al., 2024). Leakage can also distort comparisons between model families: in a companion study on open ICU data, leakage enlarged the apparent advantage of a flexible learner over a simpler one (Akshay et al., 2026). A comparison of model families is therefore only as credible as the evaluation protocol behind it.</p>
+<p>We address the research question on cardiac cohorts derived from MIMIC-IV (Johnson et al., 2023; 2022; 2024). We report every stored evaluation of the original experiments on MIMIC-IV 2.1 and describe the protocol under which they were obtained. We then audit that protocol at the level of the code, and evaluate a corrected protocol, fixed before any model was trained, on MIMIC-IV 3.1. The contributions are: 1. a formulation of binary cardiac progression prediction over six-stay ICU windows with 59 features per stay and a CSI-based worsening label, together with an exact statement of how the label is assigned in the original implementation, including its mortality fallback; 2. a dual-track comparison of BiLSTM-attention, BiGRU, and Transformer sequence classifiers against HistGradientBoosting, LightGBM, XGBoost, and ensembles trained on explicit temporal descriptors, reported in full, including evaluations omitted from the original report of these experiments, with approximate uncertainty intervals; 3. a code-level audit of the evaluation pipeline that classifies each leakage-sensitive step as verified, violated, unknown, or not applicable, with the evidence for each; and 4. a pre-specified, patient-disjoint evaluation protocol, whose primary endpoint is CSI change between consecutive ICU stays with mortality analyzed separately, and its evaluation on MIMIC-IV 3.1 with repeated seeds, patient-clustered bootstrap intervals, and ablations that test whether the temporal descriptors are what makes the difference.</p>
+<h3>Machine Learning on Electronic Health Records.</h3>
+<p>Public critical-care databases, especially MIMIC and the broader PhysioNet ecosystem, have enabled reproducible clinical machine learning (Johnson et al., 2023; Goldberger et al., 2000; Harutyunyan et al., 2019; Shickel et al., 2018). Benchmark tasks commonly include in-hospital mortality, physiologic decompensation, length of stay, and phenotype classification (Harutyunyan et al., 2019). Large-scale EHR deep learning further shows that sequential clinical events can support scalable prediction (Rajkomar et al., 2018). Benchmarking work across several ICU databases has also shown that cohort definition and preprocessing can influence reported performance as much as the choice of model (van de Water et al., 2024). These efforts demonstrate the value of longitudinal physiologic time series, but they do not define cardiac progression as a CSI transition between successive ICU stays.</p>
+<p>Temporal and Sequential Clinical Modeling. Recurrent models such as Doctor AI predict subsequent diagnoses and medications from visit histories (Choi et al., 2016b). Attention mechanisms, including RETAIN, improve interpretability by highlighting influential visits and codes (Choi et al., 2016a). LSTM architectures for clinical time series established early evidence that sequential deep models can learn diagnostic structure from irregular physiologic streams (Lipton et al., 2016). Transformer self-attention further removed recurrence as a requirement for sequence transduction (Vaswani et al., 2017). Recent longitudinal work applies Transformers to heart-failure detection from in-patient EHR trajectories (Drozdov et al., 2024), evolving health trajectories (Moen et al., 2025), outcome-guided deep temporal clustering of progression subtypes (Wang et al., 2024), and explainable early chronic-disease prediction from longitudinal EHRs (Zangana &amp; Sulaiman, 2026). These methods suit longer code or multi-year sequences. Whether their capacity is needed for six-step ICU trajectories with dense numeric features is the empirical question addressed here.</p>
+<h3>Gradient Boosting for Structured Clinical Prediction.</h3>
+<p>XGBoost and LightGBM are widely used for nonlinear tabular prediction because they capture feature interactions efficiently and train quickly relative to deep models (Chen &amp; Guestrin, 2016; Ke et al., 2017). Tree ensembles also remain strong relative to deep learning on medium-sized tabular data in general (Grinsztajn et al., 2022), so an advantage of boosting in a new setting is plausible but must be shown under a fair protocol. In clinical settings boosting is often paired with hand-crafted aggregates and mature scientific Python tooling (Pedregosa et al., 2011). Our temporalfeature track follows that tradition: we do not propose a new boosting algorithm, but evaluate whether descriptors of trajectory shape make short-sequence progression prediction more amenable to calibrated tree ensembles (Niculescu-Mizil &amp; Caruana, 2005).</p>
+<h3>Evaluation Integrity and Data Leakage.</h3>
+<p>Leakage is a leading cause of irreproducible results in machine-learning-based science (Kapoor &amp; Narayanan, 2023). In clinical prediction it arises from predictor definitions (information recorded after the prediction time, or variables derived from the outcome), from data preparation performed before the data are split, and from evaluation practices that reuse the test data (Kaufman et al., 2012). Same-admission diagnosis codes, for example, leak the outcome into inpatient mortality models (Ramadan et al., 2025). Repeated subjects across folds inflated performance markedly in neuroimaging (Rosenblatt et al., 2024). Reporting and appraisal guidance for clinical prediction models (TRIPOD+AI and PROBAST+AI) asks authors to state the prediction time, the handling of data from the same individual, and how models and thresholds were selected (Collins et al., 2024; Moons et al., 2025).</p>
+<p>Calibration should be assessed with the same rigor as discrimination (Van Calster et al., 2019).</p>
+<p>A companion methodological study by the same authors (Akshay et al., 2026) quantified ten leakage mechanisms for in-hospital mortality prediction on the open PhysioNet/Computing in Cardiology Challenge 2012 data. It found three effects relevant here. Look-ahead into data recorded after the prediction time and an outcome-derived predictor (hospital length of stay) inflated discrimination. The outcome-derived predictor inflated gradient boosting but not logistic regression. Leakage enlarged the apparent advantage of the flexible model over the simpler one. That study could not examine leakage through repeated stays of the same patient, which is central to longitudinal data. Its estimates concern a different task, dataset, and set of models. We use them only to motivate the audit in Section 5, not as numerical corrections to the present results.</p>
+<p>Research gap. Prior work establishes strong ECG and static cardiac classifiers (Pandey et al., 2025; Dritsas &amp; Trigka, 2024), longitudinal Transformer EHR models (Drozdov et al., 2024; Moen et al., 2025; Zangana &amp; Sulaiman, 2026), temporal clustering of progression patterns (Wang et al., 2024), and mature MIMIC resources (Johnson et al., 2023). Fewer studies directly ask, under a fixed short ICU trajectory length (L = 6), a CSI-based cardiac progression label, and approximately 17% class imbalance, whether explicit temporal descriptors plus calibrated boosting outperform end-to-end sequence learners. Fewer still ask it under patient-disjoint, prediction-time-bounded evaluation. That dual-track comparison, and the evaluation protocol required to make it credible, is the gap addressed by this paper.</p>
+<p>Table 6 (Appendix A) summarizes representative related works and their limitations relative to the present task.</p>
+<h3>3 Problem Formulation</h3>
+<p>Let patient i contribute T i ICU stays ordered by admission time, with feature vectors where d = 59.</p>
+<p>Samples are windows of L = 6 consecutive stays. If T i ≥ 6, one window ends at each stay t = 6, . . . , T i (stride one). If T i &lt; 6, a single window ends at the final stay t = T i and is left-padded by repeating x i,1 . For the window ending at stay t, the label is where m i is the in-hospital death flag of the admission that contains stay T i .</p>
+<p>Thus y = 1 denotes worsening under a heterogeneous operational definition: CSI increase for transitions to a later stay and in-hospital mortality for the final stay.</p>
+<p>Two consequences of this construction are central to interpreting the results: • Label composition.</p>
+<p>Every patient contributes exactly one window that ends at the final stay, and that window carries the mortality label. For a patient with T i ≤ 6 it is the only window. CSI labels therefore arise only for patients with T i ≥ 7, who contribute T i -6 CSI-labelled windows each. The proportion of CSI-labelled windows was not recorded in the logged run (Section 5).</p>
+<p>• Prediction time. The implementation does not define a prediction time. For CSI-labelled windows the outcome concerns the next stay. For mortality-labelled windows, the outcome occurs during or after the final stay, whose features are aggregated up to its end.</p>
+<p>The learning task is to estimate p(y = 1 | X) and choose a decision threshold on validation data.</p>
+<h3>4 Materials and Methods</h3>
+<p>This section describes the original protocol as implemented. Where the implementation differs from the description in the original report of these experiments, the implementation is described and the discrepancy is listed in Section 5.</p>
+<h3>4.1 Dataset and Cohort Construction</h3>
+<p>Experiments use the deidentified MIMIC-IV version 2.1 hospital and ICU modules (Johnson et al., 2023; 2022; Goldberger et al., 2000): patients, admissions, diagnoses_icd, icustays, chartevents, and labevents. Access to MIMIC-IV requires PhysioNet credentialing and a signed data-use agreement. How the copy of MIMIC-IV 2.1 analyzed in these experiments was obtained is not recorded. The corrected protocol of Section 7 uses MIMIC-IV 3.1 (Johnson et al., 2024), downloaded from PhysioNet by the first author under credentialed access and a signed data-use agreement.</p>
+<p>Cardiac diagnoses are identified by ICD-9 prefixes 410-414, 428, 426-427, 425, 394-397, 424, 402, 404, 415-417, and 429, and ICD-10 prefixes I21-I25, I50, I44-I49, I42, I34-I37, I11, I13, I26, I27, and I51. An ICU stay is included if it belongs to an admission with a cardiac code, or if the patient has a cardiac code in any admission, including admissions after the stay. No further exclusion criteria are applied. Age is patients.anchor_age clipped to 18-120 years, so it is constant across a patient&#x27;s stays.</p>
+<p>As recorded in the project documentation, the full run identified 66,841 cardiac subjects, 157,019 cardiac admissions, and 52,130 cardiac ICU stays before window construction; the build log was not retained. The model-ready data contained 35,256 windows (Table 7). The number of patients, the distribution of stays per patient, and the patient flow from stays to windows were not recorded.</p>
+<h3>4.2 Feature Extraction and Preprocessing</h3>
+<p>Vital signs are read from chartevents and summarized over the entire ICU stay (mean and standard deviation), without a time window. Laboratory values are read from labevents and summarized over the entire hospital admission (mean with standard deviation or maximum), including measurements after ICU discharge. Laboratory values, but not vital signs, are clipped to plausibility ranges; temperatures below 50 are treated as Celsius and converted.</p>
+<p>Appendix B lists the extracted variables. Three of them are not what their names state (Table 9); priorcondition flags are computed over all admissions, including later ones; and two counts are derived from discharge codes, one of them simulated (Table 1, checks 4 and 14).</p>
+<p>The resulting representation has 59 features per ICU stay. In the current code, missing values are forwardand backward-filled within each patient&#x27;s timeline. Remaining gaps are imputed with feature medians computed on the full cohort before splitting (not on the training split, as the original report stated), with zeros for residual non-finite values. A StandardScaler is fit on the training split only. The final tensor has shape (N, 6, 59).</p>
+<p>The arrays used for every reported result were not produced by this code. Their recorded sanitization step replaced 296,136, 63,468, and 63,468 missing cells with zero in the training, validation, and test partitions (Table 7). That is exactly 12.0 cells per window in every partition, consistent with two of the 59 features being missing at all six positions in every window. The current code cannot emit missing values, so the arrays came from an earlier, unrecorded version of the pipeline.</p>
+<h3>4.3 Cardiac Severity Index and Label Semantics</h3>
+<p>CSI is a hand-engineered severity score assembled from abnormalities in heart rate, systolic blood pressure, troponin T, BNP or NT-proBNP, SpO 2 , creatinine, respiratory rate, and hemoglobin. Each component contributes a bounded non-negative increment (capped at 1.5-3 points depending on the variable), so a higher CSI indicates greater instantaneous severity. Missing components contribute zero, so a newly measured biomarker can raise CSI without any change in the patient. When CSI i,t = 0, any positive CSI i,t+1 counts as worsening. Because the &quot;BNP&quot; input is item 50816, the NT-proBNP component is suppressed whenever that item is recorded. CSI is not a clinically adjudicated gold standard, so all progression claims in this paper refer to the operational CSI/mortality label of Section 3, not to chart-reviewed deterioration.</p>
+<h3>4.4 Sequence Construction and Data Splitting</h3>
+<p>Windows are constructed as in Section 3. They are partitioned 70%/15%/15% by stratified random splitting of windows with random_state=42. Patients are not grouped, and patient identifiers are not saved with the arrays, so patient overlap across partitions cannot be measured retrospectively. Patients with seven or more stays contribute overlapping windows that may fall into different partitions. The CSI label of the window ending at stay t depends on stay t + 1, which is an input of the next window. Imputation is fit before the split; scaling is fit on the training partition.</p>
+<h3>4.5 Sequence Models</h3>
+<p>Three neural classifiers-a two-layer BiLSTM with attention pooling, a two-layer BiGRU, and a three-layer Transformer encoder (Vaswani et al., 2017)-consume the raw (6 × 59) sequence. No padding mask is used, so padded copies of the first stay are processed as real stays. Two training recipes produced the stored results: R1, evaluated with raw probabilities at threshold 0.5, and R², with isotonic calibration and the F1-maximizing threshold chosen on validation, which is the same calibration and threshold policy as the boosting track. Appendix B gives the architectures and both recipes. A gated temporal attention network (GTAN) trained under the R² policy is reported in Appendix C.</p>
+<h3>4.6 Temporal Feature Gradient Boosting</h3>
+<p>&quot;Temporal gradient boosting&quot; in this work denotes gradient boosting trained on temporally engineered tabular features; it is not a new boosting algorithm. Each standardized, padded (6 × 59) sequence is converted into a flat descriptor vector. The vector contains the flattened sequence together with per-feature summaries: first and last values, mean, standard deviation, minimum, maximum, median, interquartile range, range, delta, coefficient of variation, slope, half-split trend, consecutive-change velocity, second-difference acceleration, total variation, and position of the last value within the observed range. For a patient with one ICU stay all six positions are identical, so every descriptor of change is zero. A &quot;simple&quot; configuration (826 features) uses the flattened sequence with eight summaries and fixed HistGradientBoosting hyperparameters. The richer configuration feeds HistGradientBoosting, LightGBM, and XGBoost (Chen &amp; Guestrin, 2016; Ke et al., 2017; Pedregosa et al., 2011).</p>
+<p>For each backend, a small grid (12, 8, and 8 configurations) is searched and the configuration with the highest validation PR-AUC is kept. Early stopping uses a split carved from the training partition. Each selected model is calibrated with isotonic regression on validation predictions (Niculescu-Mizil &amp; Caruana, 2005), and the F1-maximizing threshold on validation is frozen and applied to the test set. The soft-voting ensemble averages the three calibrated probabilities; its threshold (0.335) is re-tuned on validation, and the averaged output is not recalibrated. The stacked ensemble is a logistic regression fitted on the validation predictions, and its threshold is tuned on those same predictions. Appendix B gives the selected hyperparameters.</p>
+<p>The script then compared the test-set F1 of the six variants and labelled the highest, the soft-voting ensemble, as the best model. The original report presented that model as its headline result. The deployable artifact saved by the same script is the single backend with the highest test-set F1, not the ensemble.</p>
+<h3>4.7 Evaluation Metrics and Uncertainty</h3>
+<p>Because positives comprise ≈16.9% of windows, accuracy alone is uninformative: always predicting &quot;stable&quot; gives 0.831. We report precision, recall (sensitivity), F1, ROC-AUC (tables: AUROC), and PR-AUC (average precision; tables: AUPRC) for the worsening class (Saito &amp; Rehmsmeier, 2015; Davis &amp; Goadrich, 2006). We also report specificity and the number of windows flagged per 100.</p>
+<p>No repeated runs exist, and per-window predictions were retained only for some models, so we computed approximate 95% intervals from the stored confusion matrices and AUROCs. These are Wilson intervals for recall, precision, and specificity; a parametric bootstrap (20,000 draws, fixed class sizes) for F1; and the Hanley-McNeil standard error for AUROC. For the R1 re-run, confusion matrices were reconstructed from the reported precision and recall and accepted only if they reproduced the reported accuracy and F1. The intervals treat windows as independent and the threshold as fixed. They therefore ignore window overlap and selection uncertainty, and they cannot support paired comparisons. All numbers in Section 6 are generated from the stored result files by a script in the repository (Section 11).</p>
+<h3>5 Evaluation-Integrity Audit</h3>
+<p>Guided by the leakage taxonomies of Kaufman et al. (2012) and Kapoor &amp; Narayanan (2023), and the mechanisms examined in Akshay et al. (2026), we audited each leakage-sensitive step of the original pipeline against its source code. Item identifiers were checked against the MIMIC-IV demo dictionaries. Table 1 Table 1: Evaluation-integrity audit of the original protocol, with code locations as file:line.</p>
+<p># Check Status Evidence 1 Patient-disjoint partitions Violated Stratified split of windows, no grouping (B:792-800); subject identifiers not saved with the arrays (B:819-826). 2 No dependence between training and test windows Violated (magnitude unknown) Overlapping windows of patients with ≥7 stays can fall in different partitions; the CSI label of one window uses a stay that is an input of the next (B:705, 769-779). 3 Label measures the stated target Violated Mortality fallback for the final stay (B:708) labels every patient&#x27;s last window; CSI labels only for T i ≥ 7 (B:769-779). Label-source census not recorded. 4 Predictors available at a defined prediction time Violated No prediction time. Vitals over the whole stay (B:474, 521) and labs over the whole admission (B:578, 635); ICU length of stay (B:399); discharge-code count and simulated medication count (B:677, 681); prior-condition flags from all admissions including later ones (B:361-368, 411); backward fill across stays (B:741). 5 Imputation fitted on training data only Violated Medians computed on the full cohort (B:743) before the split (B:792); original report stated training-split medians. 6 Scaling fitted on training data only Verified StandardScaler fit on training windows (B:804-805). 7 Resampling or supervised feature selection before splitting Not applicable Neither is used; class imbalance is handled by loss weights. 8 Hyperparameters and early stopping without test data Verified GBM grid selected on validation PR-AUC (G:231-253); early stopping on a split of the training data; R² checkpoints on validation PR-AUC. 9 Calibration fitted without test data; calibration assessed Verified / Not done Isotonic regression fitted on validation (G:303; D:167; I:349). Calibration quality was never measured; the averaged ensemble is not recalibrated (G:316). 10 Decision thresholds without test data Verified (stacker in-sample) F1-optimal thresholds on validation (G:306, 318; D:171; I:354); stacker fitted and thresholded on the same validation predictions (G:328-330). 11 Final model choice without test data Violated &quot;Best&quot; model and deployable backend chosen by test-set F1 (G:347-367). 12 Repeated runs and uncertainty Not done One partition; R1 unseeded; R² and GBM single runs (R² seed not recorded); no confidence intervals in the original report. 13 Equal treatment of compared models Violated Original report compared R1 (0.5 threshold, uncalibrated) with calibrated, validation-thresholded GBM; tuning grids for GBM only; no padding masks; BiGRU last-step output (I:112). 14 Variables correctly extracted Violated Table 9; ICD-10 prior-MI prefix never matches (B:362); constant icu_flag (B:414). 15 Results reproducible from code Violated Arrays contained missing values the current code cannot produce; no script for the R1 re-run; seeds, library versions, and data hashes not recorded. 16 Figures and tables from the same evaluation Verified (revised)</p>
+<p>Figs. 3-4 match the stored R² and GBM evaluations (Tables 10 11); an earlier figure with a test-optimized threshold was removed. 17 Lawful data access documented Unknown To be stated by the authors (Section 4).</p>
+<p>Files: B = src/preprocessing/build_cardiac_progression_dataset.py; G = src/model_training/train_gbm_advanced.py; D = src/model_training/train_deployable_gbm.py; I = src/model_training/train_improved.py. Line numbers refer to repository commit 4edfc9c.</p>
+<p>lists each check as verified (the requirement is met), violated, unknown (it cannot be determined from the retained artifacts), not done, or not applicable.</p>
+<p>Three violations bear directly on the research question. First, the label is a composite whose CSI component exists only for patients with at least seven ICU stays (check 3). In the openly available 100-patient MIMIC-IV demo subset, which is not the study cohort, no patient has more than five ICU stays and 74 have exactly one. The composite is therefore probably dominated by the mortality component, but its exact composition is unknown. Second, for mortality-labelled windows the inputs summarize the stay in which death may occur, its length, and the admission&#x27;s discharge diagnosis count (check 4). This is the look-ahead and outcomederived-predictor pattern that inflated discrimination in Akshay et al. (2026). Third, windows rather than patients were split (checks 1-2), the leakage route through repeated stays that Akshay et al. ( 2026) could not study. None of these effects can be quantified without re-running the experiments. All results in this section were obtained under the protocol of Section 4, with the violations listed in Table 1. They are internal, single-partition estimates for the composite label and are reported to document the original experiments, not as confirmatory evidence.</p>
+<h3>6.1 Partitions</h3>
+<p>Table 7 summarizes the partitions. The test set contained 896 worsening and 4,393 stable/improving windows.</p>
+<h3>6.2 Sequence Models</h3>
+<p>Table 10 reports the three stored evaluations of the sequence models. Under R1 at threshold 0.5, weighted loss produced high recall with precision near 0.5. Under R², with validation calibration and thresholds, AUROC was 0.868-0.886 and F1 0.588-0.605. All three R² models reached their best validation PR-AUC at epoch 2. Across the four stored test evaluations of the Transformer architecture (R1, R1 re-run, and R² with raw and calibrated probabilities), AUROC ranged from 0.868 to 0.917. With a single seed per recipe, we cannot separate recipe effects from run-to-run variability.</p>
+<h3>6.3 Temporal Feature Gradient Boosting</h3>
+<p>Table 11 reports the calibrated boosting results at validation-selected thresholds. All six variants reached AUROC 0.943-0.946 and F1 0.725-0.733. Their approximate F1 intervals overlap almost completely (Table 2), so the ranking among them, including the choice of the soft-voting ensemble on the test set, is not supported by the data. The soft-voting ensemble reached precision 0.7226, recall 0.7444, and F1 0.7334 (95% interval 0.712-0.754), with AUROC 0.9462 (0.936-0.957).</p>
+<h3>6.4 Comparison of the Two Tracks</h3>
+<p>The size of the difference depends on which sequence-model evaluation is used. The like-for-like comparison is with R², which shares the calibration and threshold policy. Against the R² Transformer, the soft-voting ensemble was higher by 0.1456 in F1 and 0.0785 in AUROC. Against the R1 re-run Transformer, used as the baseline in the original report, the differences were 0.1015 and 0.0294. That comparison mixes a raw 0.5 threshold with a calibrated, validation-tuned one. It also rests on a run with no script or seed. In every stored evaluation the boosting track had the higher AUROC, and the higher AUPRC wherever AUPRC was stored. Its approximate AUROC intervals did not overlap those of the sequence models (Table 2). Within this protocol the direction of the difference is therefore consistent. Whether it persists without the violations of Table 1 is the open question. Fig. 3 shows the ROC and precision-recall curves of the models whose test probabilities were retained.</p>
+<h3>6.5 Operating Point and Prevalence</h3>
+<p>At threshold 0.335, the soft-voting ensemble&#x27;s test confusion matrix counted 4,137 true negatives, 667 true positives, 256 false positives, and 229 false negatives (Fig. 4). It flagged 17.5 windows per 100, with specificity 0.942. Precision depends on prevalence (Table 12): at the same sensitivity and specificity, it would fall to 0.402 at 5% prevalence. The F1-maximizing threshold treats false positives and false negatives as equally costly, which is a statistical convenience rather than a clinical choice.</p>
+<h3>6.6 Feature Importance</h3>
+<p>The original report showed gain importance from a separately trained LightGBM model, which is not one of the reported models; we no longer report it. Table 13 lists the stored permutation importances of the simple 826-feature HistGradientBoosting model, which is a reported model. They were computed on 1,500 validation windows as the drop in AUPRC over five repeats. 13 of the top 15 features are values of the final stay in the window, including its ICU length of stay. None is a descriptor of change (delta, slope, velocity, or acceleration). The ninth feature, days since the previous ICU stay at position t 1 , can differ from its padding value only when a window contains six real stays, which is close to the condition under which CSI labels arise. These patterns suggest, but do not establish, that the model relies on final-stay physiology and on features that reveal history length rather than on temporal change. These associations describe model behavior; they are not causal effects and should not be interpreted as treatment guidance.</p>
+<h3>7 Corrected Evaluation Protocol</h3>
+<p>The following protocol keeps the task, cohort source, models, and research question of this paper. It adopts the safeguards whose absence is recorded in Table 1, several of which follow the recommendations of Akshay et al. (2026). It was fixed in a version-controlled analysis plan (configs/progression_config.json, tagged progression-plan-v1) after the cohort census and before any model was trained on MIMIC-IV 3.1. Section 8 reports its results. Item P11 and the sensitivity analysis with the original composite were not run.</p>
+<p>P1 Data access. Obtain MIMIC-IV from PhysioNet under credentialed access; record the version, DOI, and file checksums. MIMIC-IV 3.1 (DOI 10.13026/kpb9-mt58) was used; all eight required tables matched PhysioNet&#x27;s published checksums.</p>
+<p>P2 Endpoints and windows. Construct a window ending at every stay of a patient, left-padded to six positions with a padding mask. Each stay&#x27;s CSI is computed only from measurements charted during that stay. Before modelling, report a census of patients, stays per patient, transitions, terminal windows, real versus padded positions, and the time between consecutive stays.</p>
+<p>• Primary endpoint (cardiac progression): windows ending at a stay t that has a successor, labelled I[CSI i,t+1 &gt; 1.10 CSI i,t ]. This is the transition case of Eq. ( 2), applied to every transition instead of only those of patients with seven or more stays. Because the CSI scores an unmeasured component as zero, a label can change merely because troponin T or NT-proBNP was measured in only one of the two stays; the primary analysis therefore uses the transitions in which each of these markers was measured in both stays or in neither. The research question is answered on this endpoint and population.</p>
+<p>• Secondary endpoint: in-hospital mortality predicted 24 h after admission to every eligible stay lasting at least 24 h, with that stay&#x27;s measurements restricted to its first 24 h; analyzed separately, never pooled with the primary endpoint. It is not restricted to final stays, as the original windowing was, because whether a stay is the last one is unknown when the prediction is made.</p>
+<p>• Sensitivity analyses: the original composite with the original windowing, which links the new results to Section 6; the primary comparison on all transitions, whatever the measurement status of the markers; CSI thresholds of 5% and 20%; exclusion of transitions with CSI i,t = 0; and transitions whose next stay begins within 365 days.</p>
+<p>The restriction by measurement status was decided after the cohort census of the corrected run and before any model was trained on it, because the census showed that, where a marker was measured in only one of the two stays, the label largely followed which stay that was (Table 14). The primary endpoint conditions on a later ICU stay, and its primary analysis on the markers measured in that stay, both unknown when the prediction is made. It therefore answers a conditional questionwhether a patient who returns to the ICU returns in a worse state-and patients who die or are never readmitted do not contribute.</p>
+<p>P3 Prediction time and predictors. For CSI windows, predict at ICU discharge of stay t and use laboratory values charted up to that time. This matters most when stays t and t + 1 belong to the same hospital admission, where whole-admission aggregation places the next stay&#x27;s laboratory values in the inputs and in both CSI values. For mortality windows, predict 24 h after ICU admission and restrict the current stay&#x27;s measurements to before that time. Replace the length of stay with elapsed time at the index. Remove the discharge-code and simulated counts and the constant feature. Limit prior-condition flags to admissions discharged before the index and correct their ICD-10 prefixes.</p>
+<p>Correct the item identifiers of Table 9.</p>
+<p>P4 Partitions. Split by patient (stratified at the patient level), save patient identifiers, and add an automated test asserting zero overlap. Keep the test partition untouched until the final evaluation. Add a temporal holdout by care period where the data allow.</p>
+<p>P5 Preprocessing. Use forward fill only, with missingness indicators and time since the last measurement. Fit imputation and scaling on training patients only. Compute temporal descriptors on real stays, with a history-length feature or padding mask.</p>
+<p>P6 Selection. Choose hyperparameters, early stopping, calibration, thresholds, and ensemble composition on validation data or by cross-validation within training. Pre-specify the primary comparison: on the primary endpoint, the boosting model selected on validation against the sequence model selected on validation, under the same calibration and threshold policy. Cross-fit any stacker. Evaluate the test partition once.</p>
+<p>P7 Fair comparison and repetition. Use comparable tuning budgets, padding masks, and concatenated final states for the BiGRU. Run at least five seeds or five repeated patient-level splits for every model, and report the mean and standard deviation.</p>
+<p>P8 Uncertainty. Report patient-clustered bootstrap 95% intervals for every metric and a paired bootstrap of the AUROC, AUPRC, and F1 differences for the primary comparison only. All other comparisons are exploratory.</p>
+<p>P9 Calibration and operating points. Report the Brier score, calibration intercept and slope, and reliability curves (Van Calster et al., 2019). Recalibrate the averaged ensemble output. Report fixedsensitivity operating points, alert rates, and decision curves (Vickers &amp; Elkin, 2006).</p>
+<p>P10 Ablations for the research question. Fit a final-stay-only boosting model, a flattened-sequence-only model, a descriptors-only model, and logistic regression on the same features. Evaluate them also on windows with at least two real stays in their history, where temporal change can be observed.</p>
+<p>P11 Leakage ladder on this task. Starting from the original pipeline, remove one violation at a time (sample-level split, whole-stay and whole-admission aggregation, length of stay, code-derived counts, backward fill, full-cohort imputation, test-set model choice). Report the change in each metric for both tracks. This applies the method of Akshay et al. (2026) to the present task; only these experiments can show how much the results of Section 6 were inflated.</p>
+<p>P12 Reproducibility. Pin the software environment. Record the run identifier, commit, configuration, seeds, and data hashes. Generate every table and figure from the logged run, and test split disjointness, time windows, and the fitting scope of preprocessing automatically.</p>
+<h3>8 Results Under the Corrected Protocol</h3>
+<p>This section reports the single test evaluation of the protocol of Section 7 on MIMIC-IV 3.1 (DOI 10.13026/kpb9-mt58), run 20261109-215706-56a27ae at commit 56a27ae. An operating-system restart interrupted the run once, before any test metric had been computed; it was resumed under the same identifier with unchanged code and data. Every number is generated from that run&#x27;s records, and counts below ten are suppressed.</p>
+<h3>8.1 Cohort</h3>
+<p>Table 14 gives the cohort flow and census. 42,440 patients had an eligible ICU stay. Of the 21,302 transitions between consecutive ICU stays, 10,388 (48.8%) were labelled worsening. Where a cardiac marker was measured in only one of the two stays, the label depended strongly on which stay that was. The primary analysis therefore uses the 12,882 transitions with the same troponin T and NT-proBNP status in both stays, of which 6,386 (49.6%) were labelled worsening. The secondary endpoint has 51,962 samples with 6,870 in-hospital deaths (13.2%). Applied to the same stays, the original windowing would label 95.7% of its windows by mortality. Table 15 gives the patient-level partitions.</p>
+<h3>8.2 Primary Comparison</h3>
+<p>Table 3 reports every model on the test partition of the random split: the first seed with patient-clustered bootstrap 95% intervals, and the mean and standard deviation over 5 seeds. The models selected on validation AUPRC were Soft vote for gradient boosting and BiLSTM-attention for the sequence models. Their test AUROC was 0.719 (0.695-0.740) and 0.676 (0.651-0.699), and their AUPRC 0.695 (0.665-0.726) and 0.647 (0.619-0.680), respectively. In the pre-specified paired comparison (Table 4), the differences, gradient boosting minus sequence model, were 0.042 (0.027-0.058) in AUROC (two-sided bootstrap p-value &lt;0.002) and 0.048 (0.030-0.068) in AUPRC (p-value &lt;0.002); both 95% intervals lie above zero, in favour of gradient boosting. Hence temporal feature gradient boosting outperformed the sequence models in both AUROC and AUPRC. Fig. 1 shows the ROC and precision-recall curves of the two models.</p>
+<p>Table 4: Paired test-set comparisons (gradient boosting minus comparator).</p>
+<p>Comparison Metric Difference (95% CI) Bootstrap p Primary: Soft vote -BiLSTM-attention AUROC 0.042 (0.027-0.058) &lt;0.002 AUPRC 0.048 (0.030-0.068) &lt;0.002 Brier score -0.012 (-0.018--0.007) &lt;0.002 F1 0.020 (0.005-0.034) 0.014 Exploratory: Soft votelogistic regression AUROC 0.077 (0.057-0.098) &lt;0.002 AUPRC 0.081 (0.058-0.105) &lt;0.002 Brier score -0.024 (-0.031--0.017) &lt;0.002 F1 0.036 (0.019-0.052) &lt;0.002 Sensitivity, all transitions (n = 3,197): HistGB -Transformer AUROC 0.026 (0.015-0.036) &lt;0.002 AUPRC 0.029 (0.014-0.044) &lt;0.002 Brier score -0.010 (-0.015--0.006) &lt;0.002 F1 0.015 (0.005-0.024) 0.002 Each model was chosen by validation AUPRC within its family; differences are gradient boosting minus comparator, so a negative Brier difference favours gradient boosting. Paired patient-clustered bootstrap on the test split. Primary and exploratory rows: transitions with the same troponin T and NT-proBNP status in both stays. 0 0.2 0.4 0.6 0.8 1 0 0.2 0.4 0.6 0.8 1 1 -specificity Sensitivity A. ROC Soft vote (0.719) BiLSTM-attention (0.676) 0 0.2 0.4 0.6 0.8 1 0 0.2 0.4 0.6 0.8 1 Recall Precision B. Precision-recall Soft vote (0.695) BiLSTM-attention (0.647)</p>
+<h3>8.3 Calibration and Operating Points</h3>
+<p>The Brier score was 0.214 (0.206-0.222) for Soft vote and 0.227 (0.220-0.234) for BiLSTM-attention, and the calibration slope 0.839 (0.699-0.994) and 0.727 (0.518-0.938). Fig. 5 shows reliability and decision curves, and Table 16 the operating points whose thresholds were chosen on validation data. For Soft vote, the highest validation threshold reaching the target sensitivity was the maximum-F1 threshold itself, so its two rows coincide.</p>
+<h3>8.4 Ablations, Sensitivity Analyses, and Subgroups</h3>
+<p>Table 5 reports the ablations of P10, the two compared models on windows with at least two real stays, and the sensitivity analyses. On all transitions, whatever the measurement status of the markers, the comparison of the models selected on validation (HistGB and Transformer) gave differences of 0.026 (0.015-0.036) in AUROC and 0.029 (0.014-0.044) in AUPRC; both 95% intervals lie above zero, in favour of gradient boosting. On the temporal split, Soft vote reached AUROC 0.743 (0.721-0.766) and BiLSTM-attention 0.691 (0.664-0.719). Table 17 gives exploratory subgroup results, and Table 18 the secondary endpoint, in-hospital mortality, which is analyzed separately.</p>
+<h3>9 Discussion</h3>
+<p>Under the corrected protocol, temporal feature gradient boosting outperformed the sequence models in both AUROC and AUPRC on the primary analysis (Table 4). The comparison is between the model of each family selected on validation, evaluated once on patients unseen in training, on transitions whose label cannot change merely because a cardiac marker was measured in only one of the two stays. On all transitions, a population in which test ordering affects the label, temporal feature gradient boosting outperformed the sequence models in both AUROC and AUPRC. Gradient boosting also had the higher AUROC on the temporal split and the higher point estimates on windows with at least two real stays, where change between stays can be observed (Table 5).</p>
+<p>The ablations qualify what this result means for the research question. Gradient boosting given only the final stay, and gradient boosting given only the temporal descriptors, reached AUROC and AUPRC within the 95% intervals of the full model (Table 5). The advantage over the sequence models therefore did not come from the engineered descriptors of change: a tree ensemble on the current stay alone performed about as well. Histories were short, and nearly half of the test transitions started from a patient&#x27;s first ICU stay (Table 17), which leaves little trajectory for either family to exploit. What the corrected run supports is that gradient boosting on engineered tabular features discriminated better than the sequence models, not that modelling the trajectory is what helped. Discrimination was moderate for both families. The calibration slopes of both selected models were below one, with intervals that exclude one, so their predicted risks were too extreme; and at the thresholds chosen on validation, both flagged most transitions at low specificity (Table 16). Neither operating point would be suitable for decision support without a threshold set against explicit costs. The corrected and original results are not comparable as estimates: they differ in label, population, database version, predictors, and evaluation.</p>
+<p>The remainder of this section concerns the original protocol.</p>
+<p>Under the original protocol, gradient boosting on engineered temporal descriptors had consistently higher discrimination than the sequence models. This held in every stored evaluation, by margins larger than the approximate sampling uncertainty. This is the observation that motivated the research question. That protocol cannot answer it, for four reasons that the audit makes concrete.</p>
+<p>First, the label is not primarily a measure of cardiac progression. Because the CSI rule applies only to patients with at least seven ICU stays, the comparison is probably dominated by discrimination of in-hospital mortality. Second, for mortality-labelled windows the inputs summarize the final stay up to death, together with its length and the admission&#x27;s discharge diagnosis count. In Akshay et al. (2026), look-ahead and an outcome-derived predictor inflated discrimination on a different dataset. The outcome-derived predictor inflated the flexible tree ensemble but not logistic regression. That study also noted that aggregation over whole stays ending in death would likely inflate performance more than it could measure. The final stay&#x27;s length of stay was among the seven most important features here (Table 13). Part of the boosting track&#x27;s advantage may therefore reflect better use of outcome-proximal information rather than better use of temporal structure. Only the experiments in P10 and P11 can show how large that part is. Third, the data offer little temporal signal for the descriptors to exploit: single-stay windows contain six identical positions, and the most important features were final-stay snapshots rather than descriptors of change. The original report&#x27;s statement that &quot;the temporal representation drove most of the gain&quot; is therefore unsupported and has been withdrawn. Fourth, windows were split without regard to patient, and the reported ensemble was chosen on the test set among variants that are statistically indistinguishable.</p>
+<p>The sequence models were also not given an equal opportunity. They had fixed hyperparameters, no padding masks, a BiGRU representation that discards most of the backward pass, and best checkpoints at epoch 2 under R². The same Transformer architecture ranged from 0.868 to 0.917 in AUROC across stored evaluations. A corrected comparison needs equal tuning budgets and repeated seeds (P7) before any statement about model families can be made.</p>
+<p>An AUROC of 0.9462 for a label that is probably dominated by in-hospital mortality is itself a warning sign. The companion study recommends treating ICU mortality AUROCs near or above 0.95, or large advantages of flexible models, as a prompt to search for leakage (Akshay et al., 2026). The audit found the corresponding mechanisms here.</p>
+<p>Calibration and threshold selection are first-class design choices (Niculescu-Mizil &amp; Caruana, 2005; Van Calster et al., 2019). Both tracks fitted calibration and thresholds on validation data only, which is sound. However, calibration was never measured, the averaged ensemble output was not recalibrated, and the F1-maximizing threshold ignores the different costs of missed and false alerts. At the reported operating point the ensemble flags 17.5 windows per 100, and its precision is prevalence-dependent (Table 12). Any decision-support setting would need thresholds chosen against an explicit utility or workload constraint.</p>
+<p>No deployment claim is made. The repository&#x27;s deployable bundle contains a single backend selected by test-set F1, not the ensemble evaluated here, and a compact artifact would not imply bedside readiness.</p>
+<h3>10 Limitations and Threats to Validity</h3>
+<p>The first five paragraphs concern the original protocol, the sixth the corrected one.</p>
+<p>Construct validity. CSI is hand-engineered, not externally validated against clinician-adjudicated progression, sensitive to testing intensity, and partly built from an incorrectly identified variable. The label merges CSI transitions with in-hospital mortality, and its composition is unknown.</p>
+<h3>Internal validity.</h3>
+<p>The protocol has the violations listed in Table 1: no prediction time, whole-stay and wholeadmission aggregation, outcome-proximal predictors, backward fill, imputation before splitting, sample-level splitting with overlapping windows, and test-set choice of the reported model. Their combined effect on each track is unknown.</p>
+<h3>Statistical conclusion validity.</h3>
+<p>There is one partition and no repeated seeds. The intervals in Table 2 are approximate, ignore window overlap and selection, and cannot support paired tests. Many configurations were evaluated against one test set.</p>
+<h3>External validity.</h3>
+<p>The data come from a single center and were split at random without temporal or external validation. Eligibility depends on diagnoses recorded in any admission, including later ones. Results may not transfer to other hospitals, periods, or a prospectively defined cardiac population. No subgroup analysis (age, sex, race, admission type, cardiac subtype, history length) was performed, and sex was not retained in the arrays.</p>
+<h3>Reproducibility.</h3>
+<p>The arrays behind every result cannot be regenerated from the current code. The R1 re-run has no script or seed, and software versions were not recorded.</p>
+<p>Corrected protocol. CSI remains hand-engineered and unvalidated against clinician-adjudicated progression, and the primary population was restricted after the cohort census, though before any model was trained. The primary endpoint answers a conditional question, as stated in P2, and contains only patients with at least two ICU stays, many with short histories. All data come from one center; the temporal holdout (2020-2022) covers the COVID-19 pandemic and offers less follow-up for a return stay. The leakage ladder (P11) was not run, so how much the documented violations inflated the original results remains unmeasured.</p>
+<p>Accordingly, the original results support only internal, retrospective statements about the original protocol.</p>
+<p>The corrected results are internal estimates for one center, with a single pre-specified comparison and exploratory secondary analyses. Neither set of results establishes clinical utility or generalization beyond the data studied.</p>
+<h3>11 Reproducibility and Artifact Availability</h3>
+<p>The code and the stored aggregate results are available from the authors on request (see Declarations). The cohort construction, window building, model training, and figure scripts are in the folders src/preprocessing, src/model_training, and src/reporting of the code. The stored aggregate results of the original experiments are in legacy/results. Every number in Section 6 and Appendix C is generated from those files by the script make_tables.py in Paper/cardiac_progression_revised/scripts. The script also checks that each stored confusion matrix reproduces its stored metrics.</p>
+<p>The following are not available for the original experiments: the model-ready arrays, per-window predictions of the ensembles, trained models, training logs, the script of the R1 re-run, and the software versions of the runs. Raw and derived MIMIC-IV data cannot be redistributed; credentialed users must obtain MIMIC-IV from PhysioNet.</p>
+<p>The corrected protocol is implemented in src/cardiac_progression, with its analysis plan in configs/progression_config.json (tag progression-plan-v1) and pinned package versions in requirements-progression.txt. Automated tests on synthetic data check item identifiers, the CSI definition, prediction-time bounds, forward-only imputation, patient-disjoint partitions, and that a run which is not reportable cannot write into the paper. Every number, table, and figure of Section 8 is generated by make_assets.py from the records of run 20261109-215706-56a27ae (commit 56a27ae, configuration hash 08c34fd0da63), which also store the input-data hashes, the software environment, and a log of every test-set evaluation.</p>
+<h3>12 Conclusion</h3>
+<p>This paper formulated longitudinal cardiac progression prediction on MIMIC-IV 2.1 six-stay ICU windows and compared end-to-end sequence models with calibrated gradient boosting over engineered temporal descriptors. Under the original protocol, a soft-voting HistGradientBoosting-LightGBM-XGBoost ensemble reached F1 0.7334 and ROC-AUC 0.9462 on the held-out windows. Sequence models reached ROC-AUC 0.868-0.886 under the same calibration and threshold policy, and 0.9168 in a separately reported Transformer run.</p>
+<p>A code-level audit shows that this protocol does not meet the standard the research question requires. The label is a composite in which CSI transitions occur only for patients with at least seven ICU stays. Features extend to the end of stays and admissions. Partitions are not patient-disjoint, and the reported model was chosen on the test set. The corrected protocol, fixed before any model was trained, makes the CSI transition between consecutive ICU stays the primary endpoint, analyzes in-hospital mortality separately, and evaluates each model once on patients unseen in training. On MIMIC-IV 3.1, temporal feature gradient boosting outperformed the sequence models in both AUROC and AUPRC (AUROC difference 0.042 (0.027-0.058), AUPRC difference 0.048 (0.030-0.068)). This answers the research question for patients who return to the ICU with the same cardiac markers measured in both stays, at a single center. The ablations show that the advantage did not depend on the temporal descriptors, since gradient boosting on the final stay alone performed about as well. External validation and a clinically validated measure of progression are needed before any translational claim is made.</p>
+<h3>Ethics and Broader Impact</h3>
+<p>The main risk of this work is that its models or numbers are taken as evidence for clinical decision support. The original-protocol results are likely optimistic (Section 5) and should not be quoted without the audit. Under the corrected protocol, both compared models had moderate discrimination, calibration slopes below one, and low specificity at the thresholds chosen on validation (Section 8); deployed without prospective validation, such a model could produce many false alerts or invite misplaced reliance. The exploratory subgroup analysis covered sex, age band, admission type, ICU type, and history length, but not race or ethnicity, so differences in performance between such groups are unknown. We report the models as research results only and state the conditions under which the comparison holds.</p>
+<p>MIMIC-IV is a deidentified critical-care database released through PhysioNet (Johnson et al., 2023; 2022; Goldberger et al., 2000); its use requires credentialing and acceptance of the data-use agreement, and derived row-level data and models must be treated as sensitive. The corrected run used MIMIC-IV 3.1, downloaded by the first author under credentialed access after signing the data-use agreement. Raw and row-level derived data were processed only on that author&#x27;s computer, outside the code repository. In line with PhysioNet&#x27;s guidance on online services, they were not shared with online tools, including the AI system named in the footnote on the first page, which received only aggregate reports with counts below ten suppressed. How the copy of MIMIC-IV 2.1 used in the original experiments was obtained is not recorded (Section 4). This paper reports a retrospective methodological study only. It is a secondary analysis of the deidentified MIMIC-IV database: the Institutional Review Board at the Beth Israel Deaconess Medical Center granted a waiver of informed consent and approved the sharing of the MIMIC-IV research resource (Johnson et al., 2023), and the data were accessed under the PhysioNet Credentialed Health Data Use Agreement. No separate ethics approval was obtained from the authors&#x27; institution. The models are not approved for, validated for, or intended for clinical use. Any interactive demonstration of the research prototype uses synthetic scenarios and must not be confused with the results above.</p>
+<p>A Literature Comparison Selected gradient-boosting hyperparameters. The selected hyperparameters were: HistGradient-Boosting with learning rate 0.08, 63 leaf nodes, and 20 samples per leaf; LightGBM with learning rate 0.05, 63 leaves, and 20 child samples; and XGBoost with learning rate 0.03, depth 6, and subsample 0.8. Experimental setup. R1 neural training was performed in Google Colab on an NVIDIA Tesla T4 GPU; boosting models were trained on CPU. The software stack uses Python with scikit-learn, PyTorch, Light-GBM, and XGBoost (Pedregosa et al., 2011; Paszke et al., 2019). Library versions and hardware for the individual runs were not recorded. A research-prototype demonstration accompanying the codebase uses synthetic patient scenarios; no number in this paper comes from the demonstration.</p>
+<p>Cardiac ICU records Cohort &amp; CSI/mortality labels 6 × 59 windows; sample-level 70/15/15 split Sequence models (BiLSTM / BiGRU / TF) Temporal descriptors + GBM ensemble Calibration and threshold on validation; test evaluation</p>
+<h3>C Original Protocol: Additional Tables and Figures</h3>
+<p>This appendix holds the tables and figures of the original experiments referred to in Sections 4-6. Table 8 lists every test-set evaluation stored by the R² sequence-model, GTAN, and gradient-boosting scripts, with both raw probabilities at threshold 0.5 and calibrated probabilities at the validation-selected threshold. GTAN reached AUROC 0.820 and F1 0.504 with one seed. The R1 runs stored only the metrics in Table 10.</p>
+<h3>D Corrected Protocol: Additional Results</h3>
+<p>This appendix holds the cohort, partition, calibration, operating-point, subgroup, and secondary-endpoint results of the corrected run referred to in Section 8. 10 and 11. The ensembles are not shown because their per-window probabilities were not retained.</p>
+<h3>Acknowledgments</h3>
+<p>The authors thank the PhysioNet and MIMIC teams for providing deidentified critical-care data that enable reproducible clinical machine-learning research.</p>
+<p>Funding. This work received no specific funding. No author or institution received payment or services from a third party for any aspect of this work.</p>
+<p>Data availability. MIMIC-IV is available to credentialed users from PhysioNet (version 3.1, https://doi.org/10.13026/kpb9-mt58) under its data-use agreement; the authors cannot redistribute raw or row-level derived data. The aggregate results behind every table and figure are available from the authors on request.</p>
+<p>Code availability. The code for the original and the corrected pipelines, the analysis plan, and the scripts that generate every table and figure are available from the authors on request.</p>
+<h3>Protocol and registration.</h3>
+<p>The analysis plan of the corrected run was fixed in a version-controlled file before any model was trained (Section 7); it is available from the authors on request. The study was not registered.</p>
+<h3>Competing interests.</h3>
+<p>The authors declare no competing interests. No author or their institution received payments or services from a third party in the past 36 months that could influence this work.</p>
+<h3>Declarations</h3>
+<p>Patient and public involvement. Patients and the public were not involved in the design, conduct, reporting, or dissemination of this research.</p>
+<h3>Reporting guideline.</h3>
+<p>A completed TRIPOD+AI checklist (Collins et al., 2024) is provided as a supplementary file.</p>
+<p>Use of AI tools. Described in the footnote on the first page.</p>
+<h3>B Original Protocol: Implementation Details</h3>
+<p>This appendix gives details of the original protocol summarized in Section 4.</p>
+<h3>Variables.</h3>
+<p>Extracted variables are heart rate; systolic, diastolic, and mean blood pressure; respiratory rate; temperature; oxygen saturation; &quot;fingerstick&quot; glucose; troponin T; &quot;troponin I&quot;; &quot;BNP&quot;; NT-proBNP; creatinine; BUN; laboratory glucose; potassium; sodium; chloride; bicarbonate; hematocrit; hemoglobin; WBC; and platelets. Table 9 shows that three of these variables are not what their names state. Contextual variables are: • Demographics and admission: age and admission type (emergency/urgent, elective).</p>
+<p>• Stay timing: ICU length of stay of the stay itself, days since the previous ICU stay, days since the first ICU stay, and visit index.</p>
+<p>• Prior conditions: prior myocardial infarction, heart failure, and arrhythmia. These are patient-level flags computed over all admissions, including later ones. The ICD-10 myocardial-infarction flag uses the dotted prefix I25.2, which cannot match MIMIC-IV&#x27;s undotted codes, so that flag reflects ICD-9 code 412 only.</p>
+<p>• Code-derived counts: num_procedures is the number of ICD diagnosis codes of the admission, which are assigned at discharge. num_medications is simulated as round(1.5×num_procedures), not extracted from prescriptions.</p>
+<p>• Constant: icu_flag, which equals 1 for every stay.</p>
+<p>Sequence models and training recipes. Three neural classifiers consume the raw (6 × 59) sequence: • BiLSTM-attention: two-layer bidirectional LSTM (hidden size 128, dropout 0.3) with attention pooling over visit representations and a fully connected classification head.</p>
+<p>• BiGRU: two-layer bidirectional GRU with the same hidden size and dropout. It classifies from the output at the last time step, where the backward direction has seen only that step.</p>
+<p>• Transformer encoder: each visit is projected to d model = 128; a learnable classification token is prepended; sinusoidal positional encoding is added; three encoder layers with eight heads, feedforward width 512, and dropout 0.1 produce a sequence representation for a two-layer classification head (Vaswani et al., 2017).</p>
+<p>No padding mask is used, so padded copies of the first stay are processed as real stays. All models use weighted binary cross-entropy, AdamW, and gradient clipping, implemented in PyTorch (Paszke et al., 2019). Two training recipes produced the stored results: • R1 (original recipe): as recorded with the stored results, learning rate 3 × 10 -4 , batch size 128, up to 80 epochs, and early stopping on validation loss with patience 12.</p>
+<p>The positive-class weight equals the class ratio. Evaluation uses raw probabilities at threshold 0.5. No random seed was fixed. R1 was run once in Google Colab (NVIDIA Tesla T4). It was later re-run on the arrays used by the boosting track, but no script, seed, or log was retained for the re-run.</p>
+<p>• R² (improved recipe, single run): learning rate 10 -3 for the recurrent models and 3 × 10 -4 for the Transformer, checkpoint selection on validation PR-AUC, a milder positive-class weight (square root of the class ratio), and a cosine learning-rate schedule. The script seeds PyTorch and NumPy (default 42), but the stored results do not record the seed used. Probabilities are isotonically calibrated on validation, and the F1-maximizing threshold is chosen on validation. This is the same calibration and threshold policy as the boosting track.</p>
+<p>A gated temporal attention network (GTAN, one seed, focal loss) was also trained under the R² policy and is reported in Appendix C.</p>
+<h3>References</h3>
+<p>M. Akshay, Hemanth Kumar K, Shreya Gopalakrishna, Venkat Baba Yemineni, and Padmasree N. How much does data leakage inflate machine-learning prediction of in-hospital mortality in intensive care? A reproducible quantification using open PhysioNet data. Unpublished manuscript, 2026.</p>
+<p>Tianqi Chen and Carlos Guestrin. XGBoost: A scalable tree boosting system. In Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, pp. 785-794, 2016. doi: 10.1145/2939672.2939785.</p>
+<p>Edward Choi, Mohammad Taha Bahadori, Joshua A. Kulas, Andy Schuetz, Walter F. Stewart, and Jimeng Sun. RETAIN: An interpretable predictive model for healthcare using reverse time attention mechanism. In Advances in Neural Information Processing Systems, volume 29, pp. 3504-3512, 2016a.</p>
+<p>Edward Choi, Mohammad Taha Bahadori, Andy Schuetz, Walter F. Stewart, and Jimeng Sun. Doctor AI: Predicting clinical events via recurrent neural networks. In Proceedings of the 1st Machine Learning for Healthcare Conference, volume 56 of Proceedings of Machine Learning Research, pp. 301-318. PMLR, 2016b.</p>
+<p>Gary S. Collins et al. TRIPOD+AI statement: Updated guidance for reporting clinical prediction models that use regression or machine learning methods. BMJ, 385:e078378, 2024. doi: 10.1136/bmj-2023-078378.</p>
+<p>Jesse Davis and Mark Goadrich. The relationship between precision-recall and ROC curves. In Proceedings of the 23rd International Conference on Machine Learning, pp. 233-240, 2006. doi: 10.1145/1143844.1143874.</p>
+<p>Elias Dritsas and Maria Trigka. Application of deep learning for heart attack prediction with explainable artificial intelligence. Computers, 13(10):244, 2024. doi: 10.3390/computers13100244.</p>
+<p>Ignat Drozdov, Benjamin Szubert, Clare Murphy, Katriona Brooksbank, and David J. Lowe. Early detection of heart failure using in-patient longitudinal electronic health records. PLOS ONE, 19(12):e0314145, 2024. doi: 10.1371/journal.pone.0314145.</p>
+<p>Ary L. Goldberger, Luis A. N. Amaral, Leon Glass, Jeffrey M. Hausdorff, Plamen Ch. Ivanov, Roger G. Mark, Joseph E. Mietus, George B. Moody, Chung-Kang Peng, and H. Eugene Stanley. PhysioBank, PhysioToolkit, and PhysioNet: Components of a new research resource for complex physiologic signals. Circulation, 101(23):e215-e220, 2000. doi: 10.1161/01.CIR.101.23.e215.</p>
+<p>Léo Grinsztajn, Edouard Oyallon, and Gaël Varoquaux. Why do tree-based models still outperform deep learning on typical tabular data? In Advances in Neural Information Processing Systems (Datasets and Benchmarks Track), volume 35, 2022.</p>
+<p>Hrayr Harutyunyan, Hrant Khachatrian, David C. Kale, Greg Ver Steeg, and Aram Galstyan. Multitask learning and benchmarking with clinical time series data. Scientific Data, 6(1):96, 2019. doi: 10.1038/s41597-019-0103-9.</p>
+<p>Alistair Johnson, Lucas Bulgarelli, Tom Pollard, Steven Horng, Leo Anthony Celi, and Roger Mark. MIMIC- IV (version 2.1). PhysioNet, 2022. RRID:SCR_007345.</p>
+<p>Alistair Johnson, Lucas Bulgarelli, Tom Pollard, Brian Gow, Benjamin Moody, Steven Horng, Leo Anthony Celi, and Roger Mark. MIMIC-IV (version 3.1). PhysioNet, 2024. RRID:SCR_007345.</p>
+<p>Alistair E. W. Johnson, Lucas Bulgarelli, Lu Shen, Alvin Gayles, Ayad Shammout, Steven Horng, Tom J. Pollard, Sicheng Hao, Benjamin Moody, Brian Gow, Li-wei H. Lehman, Leo A. Celi, and Roger G. Mark. MIMIC-IV, a freely accessible electronic health record dataset. Scientific Data, 10(1):1, 2023. doi: 10.1038/s41597-022-01899-x.</p>
+<p>Sayash Kapoor and Arvind Narayanan. Leakage and the reproducibility crisis in machine-learning-based science. Patterns, 4(9):100804, 2023. doi: 10.1016/j.patter.2023.100804.</p>
+<p>Shachar Kaufman, Saharon Rosset, Claudia Perlich, and Ori Stitelman. Leakage in data mining: Formula- tion, detection, and avoidance. ACM Transactions on Knowledge Discovery from Data, 6(4):15, 2012. doi: 10.1145/2382577.2382579.</p>
+<p>Guolin Ke, Qi Meng, Thomas Finley, Taifeng Wang, Wei Chen, Weidong Ma, Qiwei Ye, and Tie-Yan Liu. LightGBM: A highly efficient gradient boosting decision tree. In Advances in Neural Information Processing Systems, volume 30, 2017.</p>
+<p>Zachary C. Lipton, David C. Kale, Charles Elkan, and Randall Wetzel. Learning to diagnose with LSTM recurrent neural networks. arXiv preprint arXiv:1511.03677, 2016. [Online]. Available: https://arxiv. org/abs/1511.03677.</p>
+<p>Xing Han Lu, Aihua Liu, Shih-Chieh Fuh, Yi Lian, Liming Guo, Yi Yang, Ariane Marelli, and Yue Li. Recurrent disease progression networks for modelling risk trajectory of heart failure. PLOS ONE, 16(1): e0245177, 2021. doi: 10.1371/journal.pone.0245177.</p>
+<p>Hans Moen, Vishnu Raj, Andrius Vabalas, Markus Perola, Samuel Kaski, Andrea Ganna, and Pekka Mart- tinen. Towards modeling evolving longitudinal health trajectories with a transformer-based deep learning model. Annals of Epidemiology, 111:30-43, 2025. doi: 10.1016/j.annepidem.2025.08.025.</p>
+<p>Karel G. M. Moons et al. PROBAST+AI: An updated quality, risk of bias, and applicability assessment tool for prediction models using regression or artificial intelligence methods. BMJ, 388:e082505, 2025. doi: 10.1136/bmj-2024-082505.</p>
+<p>Alexandru Niculescu-Mizil and Rich Caruana. Predicting good probabilities with supervised learning. In Proceedings of the 22nd International Conference on Machine Learning, pp. 625-632, 2005. doi: 10.1145/1102351.1102430.</p>
+<p>Vivek Pandey, Umesh Kumar Lilhore, and Ranjan Walia. Advanced heart disease prediction through spatial and temporal feature learning with SCN-deep BiLSTM. International Journal of Computational Intelli- gence Systems, 18(1), 2025. doi: 10.1007/s44196-025-00734-6.</p>
+<p>Adam Paszke, Sam Gross, Francisco Massa, Adam Lerer, James Bradbury, Gregory Chanan, Trevor Killeen, Zeming Lin, Natalia Gimelshein, Luca Antiga, Alban Desmaison, Andreas Kopf, Edward Yang, Zachary DeVito, Martin Raison, Alykhan Tejani, Sasank Chilamkurthy, Benoit Steiner, Lu Fang, Junjie Bai, and Soumith Chintala. PyTorch: An imperative style, high-performance deep learning library. In Advances in Neural Information Processing Systems, volume 32, 2019.</p>
+<p>Fabian Pedregosa, Gaël Varoquaux, Alexandre Gramfort, Vincent Michel, Bertrand Thirion, Olivier Grisel, Mathieu Blondel, Peter Prettenhofer, Ron Weiss, Vincent Dubourg, Jake Vanderplas, Alexandre Passos, David Cournapeau, Matthieu Brucher, Matthieu Perrot, and Édouard Duchesnay. Scikit-learn: Machine learning in Python. Journal of Machine Learning Research, 12:2825-2830, 2011.</p>
+<p>Alvin Rajkomar, Eyal Oren, Kai Chen, Andrew M. Dai, Nissan Hajaj, Michaela Hardt, Peter J. Liu, Xiaobing Liu, Jake Marcus, Mimi Sun, et al. Scalable and accurate deep learning with electronic health records. npj Digital Medicine, 1:18, 2018. doi: 10.1038/s41746-018-0029-1.</p>
+<p>Bashar Ramadan, Ming-Chieh Liu, Michael C. Burkhart, William F. Parker, and Brett K. Beaulieu-Jones. Diagnostic codes in AI prediction models and label leakage of same-admission clinical outcomes. JAMA Network Open, 8(12):e2550454, 2025. doi: 10.1001/jamanetworkopen.2025.50454.</p>
+<p>Matthew Rosenblatt, Link Tejavibulya, Rongtao Jiang, Stephanie Noble, and Dustin Scheinost. Data leakage inflates prediction performance in connectome-based machine learning models. Nature Communications, 15:1829, 2024. doi: 10.1038/s41467-024-46150-w.</p>
+<p>Gregory A. Roth, George A. Mensah, Catherine O. Johnson, et al. Global burden of cardiovascular diseases and risk factors, 1990-2019: Update from the GBD 2019 study. Journal of the American College of Cardiology, 76(25):2982-3021, 2020. doi: 10.1016/j.jacc.2020.11.010.</p>
+<p>Takaya Saito and Marc Rehmsmeier. The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets. PLOS ONE, 10(3):e0118432, 2015. doi: 10.1371/journal.pone.0118432.</p>
+<p>Benjamin Shickel, Patrick James Tighe, Azra Bihorac, and Parisa Rashidi. Deep EHR: A survey of re- cent advances in deep learning techniques for electronic health record (EHR) analysis. IEEE Journal of Biomedical and Health Informatics, 22(5):1589-1604, 2018. doi: 10.1109/JBHI.2017.2767063.</p>
+<p>Ben Van Calster, David J. McLernon, Maarten van Smeden, Laure Wynants, and Ewout W. Steyerberg. Calibration: The Achilles heel of predictive analytics. BMC Medicine, 17:230, 2019. doi: 10.1186/s12916-019-1466-7.</p>
+<p>Robin van de Water, Hendrik Schmidt, Paul Elbers, Patrick Thoral, Bert Arnrich, and Patrick Rocken- schaub. Yet another ICU benchmark: A flexible multi-center framework for clinical ML. In International Conference on Learning Representations (ICLR), 2024.</p>
+<p>Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser, and Illia Polosukhin. Attention is all you need. In Advances in Neural Information Processing Systems, volume 30, 2017.</p>
+<p>Andrew J. Vickers and Elena B. Elkin. Decision curve analysis: A novel method for evaluating prediction models. Medical Decision Making, 26(6):565-574, 2006. doi: 10.1177/0272989X06295361.</p>
+<p>Dulin Wang, Xiaotian Ma, Paul E. Schulz, Xiaoqian Jiang, and Yejin Kim. Clinical outcome-guided deep temporal clustering for disease progression subtyping. Journal of Biomedical Informatics, 158:104732, 2024. doi: 10.1016/j.jbi.2024.104732.</p>
+<p>Hewa Majeed Zangana and Maryam A. Sulaiman. Explainable transformer models for early prediction of chronic diseases using longitudinal electronic health records (EHRs). EAI Endorsed Transactions on AI and Robotics, 5, 2026. doi: 10.4108/airo.11517.</p>
+<p>Figure1: Test-set ROC (A) and precision-recall (B) curves of the gradient-boosting and sequence models selected on validation, primary analysis.</p>
+<p>Figure2: Dual-track pipeline as implemented in the original protocol: sequence models consume six-stay windows, while the boosting track consumes engineered temporal descriptors of the same windows.</p>
+<p>Figure 3: Test-set ROC and precision-recall curves from calibrated probabilities of the R² sequence models, the simple 826-feature model, and the tuned HistGradientBoosting backend. Legend values match Tables10 and 11. The ensembles are not shown because their per-window probabilities were not retained.</p>
+<p>Figure4: Test-set confusion matrix of the soft-voting ensemble at its validation-selected threshold.</p>
+<p>Figure 5: Reliability curves (left) and decision curves (right) of the two compared models on the test partition, primary analysis.</p>
+<p>Table 2: Approximate 95% intervals at the reported operating points, computed from stored confusion matrices (Section 4). Intervals assume independent windows and a fixed threshold; they do not account for window overlap or model selection and do not support paired comparisons.</p>
+<p>Table 3: Test performance on the primary analysis, random patient-level split: first seed with patientclustered bootstrap 95% intervals (top), and mean ± standard deviation over seeds (bottom).</p>
+<p>Table 5: Ablations of the gradient-boosting track and the subset with at least two real stays (top), and sensitivity analyses (bottom); test partition.</p>
+<p>Table 6: Comparison of related work versus the present short-sequence ICU cardiac progression task.</p>
+<p>Table 7: Model-ready windows by partition (sample-level split).</p>
+<p>Table 8: Every stored test-set evaluation (original protocol). &quot;raw, 0.5&quot;: uncalibrated probabilities at threshold 0.5; &quot;cal., val.&quot;: isotonic calibration and F1-optimal threshold, both fitted on validation.</p>
+<p>Table 9: Item identifiers of three extracted variables, checked against the MIMIC-IV Clinical Database Demo v2.2 dictionaries (d_labitems, d_items). All other vital-sign and laboratory identifiers matched their intended labels.</p>
+<p>Table 10: Sequence-model results on the held-out test set. AUPRC was not stored for R1.</p>
+<p>Table 11: Temporal-feature gradient-boosting results on the held-out test set (isotonic calibration and threshold on validation). The &quot;best&quot; variant was chosen on this test set.</p>
+<p>Table 12: Precision (PPV), negative predictive value (NPV), and alert rate of the soft-voting ensemble&#x27;s operating point at other prevalences, holding its test sensitivity and specificity fixed.</p>
+<p>Table 13: Top permutation importances (drop in validation AUPRC) of the simple 826-feature HistGradi-entBoosting model, as stored by the original run.</p>
+<p>Table 14: Cohort flow (top) and census (bottom) of the corrected run.</p>
+<p>Table 15: Patient-level partitions of the corrected run: samples and events by endpoint.</p>
+<p>Table 16: Operating points on the test partition, with thresholds chosen on validation data.</p>
+<p>Table 17: Exploratory subgroup results (test partition, primary analysis). History counts the ICU stays in the input window, up to six; &quot;6 stays&quot; includes patients with six or more.</p>
+<p>Table 18: Secondary endpoint: in-hospital mortality 24 h after ICU admission, random patient-level split (first seed).</p>
+<p>The authors used an AI system (Claude, Anthropic) to audit the analysis code, to write and test the corrected pipeline, to generate the tables of this revision from the stored result files, and to draft the revised text. It never received row-level patient data. The authors reviewed the code, results, and text and take full responsibility for the content.</p>
+</div>
+</details>
+</div>
+</div>
+<footer>
+<p>
+If there are things we can improve, please email us at
+<a href="mailto:metacheck@scienceverse.org">metacheck@scienceverse.org</a>
+or leave an issue at
+<a href="https://github.com/scienceverse/metacheck/issues">github.com/scienceverse/metacheck/issues</a>.
+</p>
+</footer>
+
+
+
+<!-- code folding -->
+
+
+
+</body>
+</html>
