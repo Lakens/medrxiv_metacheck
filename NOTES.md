@@ -2,6 +2,8 @@
 
 These are the working notes for the people who maintain this project. The description for readers is in `README.md`.
 
+**25 December 2026 (Daniel).** The OSF refused (403) every request whose User-Agent contained "metacheck" from about 18:50 UTC on 24 December 2026, a block that the OSF says starts by itself after many downloads, so the checks' OSF requests, and the reports, failed (metacheck reported public OSF projects as private). To keep the number of downloads low, going back is switched off on all preprint sites (`BACKFILL_LIMIT = 0`; this site had already sent its 1,000).
+
 This repository is a copy of `psyarxiv_metacheck` (made on 12 November 2026), with medRxiv as the source instead of PsyArXiv. Everything not listed below works as there; that repository's `NOTES.md` describes it (the report pages and their changes, the page of findings per check, the page of totals, the keys removed before saving, the watching, the publishing, the SURF server and how to deploy to it).
 
 ## What is different from psyarxiv_metacheck

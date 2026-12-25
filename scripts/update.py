@@ -142,7 +142,10 @@ REFUSED_MAX = 6
 # December (medrxiv_metacheck#16), each 0-2 days after it was posted.
 XML_WAIT_DAYS = 10
 XML_RETRY_HOURS = 24
-BACKFILL_LIMIT = 1000           # older preprints sent to the server, at most
+# Going back is switched off (BACKFILL_LIMIT 0; Daniel, 25 December 2026:
+# the OSF blocked our requests after many downloads; 1000 before). Older
+# preprints already in the queue wait there until it is raised again.
+BACKFILL_LIMIT = 0              # older preprints sent to the server, at most
 # A result is current when metacheck CURRENT_FROM or newer made it, after
 # CURRENT_SINCE: the moment that version was installed on the SURF server.
 # Older results are checked again (`rerun`), with the files their check
