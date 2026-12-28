@@ -264,7 +264,7 @@ def bluesky_send(line, link):
     s = bluesky_login()
     card = page_card(link)
     external = {"uri": link,
-                "title": clean(card.get("title") or f"MetaCheck Report: {line['title']}")[:300],
+                "title": clean(card.get("title") or f"Metacheck Report: {line['title']}")[:300],
                 "description": card.get("description") or PURPOSE}
     if card.get("image"):
         try:
