@@ -69,9 +69,10 @@ from update import SERVER, get, load, save
 HERE = os.path.dirname(os.path.abspath(__file__))
 ALL = [m for m in update.MODULES.split(",")] + ["reproducibility_check"]
 CHAIN = ["repo_check", "code_check", "data_check", "codebook_check", "scale_check"]
-# the checks that use the language model (power) or read its result (ethics_check):
+# the checks that use the language model, as on the server (power, stat_p_nonsig,
+# ethics_check; ethics_check also reads power's result):
 # with --llm-model they run here also when the server checks the rest
-HERE_LLM = ["power", "ethics_check"]
+HERE_LLM = ["power", "stat_p_nonsig", "ethics_check"]
 LOCAL_BATCH = 4          # preprints per R session
 PAGE_BATCH = 6
 JOB_MINUTES = 85         # update.JOB_WAIT_MINUTES
@@ -938,7 +939,7 @@ def main():
                    help="keep the power check made here (without a language model)")
     p.add_argument("--server-whole", action="store_true",
                    help="when the server has a free place and no job waits for it, it checks the "
-                        "next preprint as a whole (with --llm-model: all but power and ethics_check, "
+                        "next preprint as a whole (with --llm-model: all but those that use the model, "
                         "which then run here)")
     p.add_argument("--oldest-first", action="store_true",
                    help="the oldest preprints first (the hourly run checks again from the newest)")
@@ -948,7 +949,7 @@ def main():
     p.add_argument("--stall-minutes", type=int, default=15,
                    help="stop a preprint's local checks after this many minutes")
     p.add_argument("--stack-seconds", type=int, default=900)
-    p.add_argument("--llm-model", help="the power check's language model here, e.g. ollama/gpt-oss:120b-capped")
+    p.add_argument("--llm-model", help="the language model here (power, stat_p_nonsig, ethics_check), e.g. ollama/gpt-oss:120b-capped")
     p.add_argument("--llm-url", default="http://localhost:11435", help="its Ollama (OLLAMA_BASE_URL)")
     p.add_argument("--cache-dir", default=os.path.join(os.path.expanduser("~"), "metacheck_cache"),
                    help="metacheck's lasting caches (the repositories' listings), kept for later "
