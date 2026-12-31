@@ -128,7 +128,9 @@ RESTARTED = "The service restarted while the job was running"
 # between 12 and 18 November 2026, each fetched without trouble later). A
 # refused preprint stays at the front of the queue and the run waits
 # REFUSED_PAUSE seconds; after REFUSED_TO_BACK refusals it waits at the back,
-# and after REFUSED_MAX it is listed as failed.
+# and after REFUSED_MAX it is listed as failed. The same holds when medRxiv
+# still says "too many requests" (HTTP 429) after get() has waited and asked
+# again: 2026.12.22.26371140v1 was listed as failed for it on 31 December 2026.
 REFUSED_PAUSE = 15 * 60
 REFUSED_TO_BACK = 3
 REFUSED_MAX = 6
@@ -1017,8 +1019,15 @@ def is_refusal(e):
     return e.code == 403 and "rxiv.org" in str(getattr(e, "filename", "") or "")
 
 
-def refused(state, item):
-    # medRxiv refused the item at the front of the queue (is_refusal()). It
+def is_too_many(e):
+    # an HTTP 429 from medRxiv (or its API): too many requests for now. Not in
+    # is_refusal(): the PDF comes later, so its XML is not sent instead
+    return e.code == 429 and "rxiv.org" in str(getattr(e, "filename", "") or "")
+
+
+def refused(state, item, code=403):
+    # medRxiv refused the item at the front of the queue (is_refusal() or
+    # is_too_many(); `code` is the HTTP status). It
     # stays at the front, after REFUSED_TO_BACK refusals it goes to the back,
     # and after REFUSED_MAX it is listed as failed. Returns "wait" (the run
     # waits REFUSED_PAUSE, the item at the front or the back) or "failed" (the
@@ -1027,13 +1036,13 @@ def refused(state, item):
     if n >= REFUSED_MAX:
         state["refused"].pop(item["id"], None)
         return fail(state, item["id"],
-                    f"medRxiv refused the PDF {n} times (HTTP 403), over at least "
+                    f"medRxiv refused the PDF {n} times (HTTP {code}), over at least "
                     f"{(n - 1) * REFUSED_PAUSE // 60} minutes", item.get("doi"),
                     rerun=item["source"] == "rerun")
     state["refused"][item["id"]] = n
     if n >= REFUSED_TO_BACK:
         state["queue"].append(state["queue"].pop(0))
-    print(f"medRxiv refused {item['id']} (HTTP 403, {n} time{'s' if n > 1 else ''}); "
+    print(f"medRxiv refused {item['id']} (HTTP {code}, {n} time{'s' if n > 1 else ''}); "
           f"waiting {REFUSED_PAUSE // 60} minutes.", flush=True)
     return "wait"
 
@@ -2093,7 +2102,7 @@ def main():
         state["queue"].insert(0, {"id": osf_id, "published": None, "source": "redo"})
     # the preprints whose result is not current, checked again (CURRENT_FROM)
     state.setdefault("rerun_failed", {})
-    state.setdefault("refused", {})       # HTTP 403 from medRxiv, per preprint
+    state.setdefault("refused", {})       # HTTP 403 or 429 from medRxiv, per preprint
     n = queue_reruns(state, {**held, **index}, papers_dir)
     if n:
         print(f"{n} preprints with an older result are waiting to be checked again.", flush=True)
@@ -2154,9 +2163,9 @@ def main():
             except ServerDown:
                 raise
             except urllib.error.HTTPError as e:
-                if is_refusal(e):
+                if is_refusal(e) or is_too_many(e):
                     # medRxiv refused for a while: not a fault of the preprint
-                    outcome = refused(state, item)
+                    outcome = refused(state, item, e.code)
                     if outcome != "failed":
                         save(state_path, state)
                         if not pause(stop_at, REFUSED_PAUSE):
